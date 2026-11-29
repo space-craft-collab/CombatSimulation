@@ -78,7 +78,7 @@
 	{#if target}
 		<!-- The target's marker, pointing down at its plate. -->
 		<span
-			class="target-bounce absolute -top-2 left-1/2 h-2.5 w-3.5 -translate-x-1/2 bg-rose-400 drop-shadow-[0_0_4px_rgb(251_113_133)] [clip-path:polygon(0_0,100%_0,50%_100%)]"
+			class="target-bounce absolute -top-2 left-1/2 h-2.5 w-3.5 -translate-x-1/2 bg-rose-400 drop-shadow-[0_0_4px_rgb(251_113_133)] [clip-path:polygon(0_0,100%_0,50%_100%)] @3xl:-top-3 @3xl:h-3.5 @3xl:w-5"
 			aria-hidden="true"
 		></span>
 	{/if}
@@ -86,7 +86,7 @@
 	<!-- The name plate: dark enough to read on every arena's picture. -->
 	<span
 		class={[
-			'flex w-24 max-w-full flex-col gap-0.5 rounded-md bg-slate-950/80 px-1.5 pt-0.5 pb-1 text-left shadow-md ring-1 sm:w-28',
+			'flex w-24 max-w-full flex-col gap-0.5 rounded-md bg-slate-950/80 px-1.5 pt-0.5 pb-1 text-left shadow-md ring-1 sm:w-28 @3xl:w-36 @3xl:px-2 @3xl:pb-1.5',
 			actor
 				? 'ring-amber-300'
 				: target
@@ -97,11 +97,12 @@
 	>
 		<span class="flex min-w-0 items-center gap-1">
 			<span
-				class={['size-2 shrink-0 rounded-full', ELEMENT_STYLES[monster.element].dot]}
+				class={['size-2 shrink-0 rounded-full @3xl:size-2.5', ELEMENT_STYLES[monster.element].dot]}
 				title={monster.element}
 				aria-hidden="true"
 			></span>
-			<span class="truncate text-xs leading-3.5 font-semibold sm:text-sm sm:leading-4"
+			<span
+				class="truncate text-xs leading-3.5 font-semibold sm:text-sm sm:leading-4 @3xl:text-base @3xl:leading-5"
 				>{monster.name}</span
 			>
 		</span>
@@ -109,18 +110,22 @@
 		{#if standing}
 			<span class="flex items-center gap-1">
 				<HealthBar hitPoints={monster.hitPoints} maxHitPoints={combatant.maxHitPoints} />
-				<span class="text-[10px] leading-none text-slate-200 tabular-nums" aria-hidden="true">
+				<span
+					class="text-[10px] leading-none text-slate-200 tabular-nums @3xl:text-xs"
+					aria-hidden="true"
+				>
 					{monster.hitPoints}
 				</span>
 				<span class="sr-only">HP {monster.hitPoints} / {combatant.maxHitPoints}</span>
 			</span>
 		{:else}
-			<span class="text-[10px] leading-none text-slate-400">Defeated</span>
+			<span class="text-[10px] leading-none text-slate-400 @3xl:text-xs">Defeated</span>
 		{/if}
 		<span class="sr-only">{monster.element}</span>
 	</span>
 
-	<span class={['relative', row === 'front' ? 'size-14 sm:size-24' : 'size-11 sm:size-19']}>
+	<!-- Its size follows the stage's width: an SVG stays sharp at any. -->
+	<span class={['relative', row === 'front' ? 'size-[16cqw]' : 'size-[12.5cqw]']}>
 		<!-- The ground under its feet: a shadow, and the acting monster's ring. -->
 		<span
 			class={[
@@ -159,7 +164,7 @@
 				{#each combatant.effects as effect (effect.kind)}
 					{@const label = effectLabel(effect)}
 					<span
-						class="rounded bg-slate-950/85 px-1 text-[9px] leading-3.5 font-semibold whitespace-nowrap text-slate-100 ring-1 ring-white/20"
+						class="rounded bg-slate-950/85 px-1 text-[9px] leading-3.5 font-semibold whitespace-nowrap text-slate-100 ring-1 ring-white/20 @3xl:text-[11px] @3xl:leading-4"
 						title={label.long}
 						data-testid="effect"
 					>
@@ -174,7 +179,7 @@
 			{#key cue.key}
 				<span
 					class={[
-						'hit-flash absolute -top-1 left-full -ml-3 text-lg font-extrabold text-shadow-black/80 text-shadow-md',
+						'hit-flash absolute -top-1 left-full -ml-3 text-lg font-extrabold text-shadow-black/80 text-shadow-md @3xl:text-3xl',
 						change.color
 					]}
 				>

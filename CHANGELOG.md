@@ -52,6 +52,10 @@ are as they were.
   the arena's name, the round and the countdown ride on it.
   A square stage, and the cards before it, pushed the
   abilities under the strike button on a phone.
+- The stage grows with the screen (2026-11-29): the monsters
+  scale with its width without steps, their plates and the
+  text take a third step once it is wide, and the battle page
+  alone widens to `max-w-5xl`.
 - The waiting and the result card follow the stage instead
   of preceding it.
 - While a round plays, only what the stage draws lags

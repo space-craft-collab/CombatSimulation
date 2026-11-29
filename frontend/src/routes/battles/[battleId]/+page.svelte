@@ -254,7 +254,7 @@
 	>
 		{#snippet title()}
 			<h1
-				class="flex items-baseline gap-2 text-base font-bold text-shadow-black/60 text-shadow-sm sm:text-xl"
+				class="flex items-baseline gap-2 text-base font-bold text-shadow-black/60 text-shadow-sm sm:text-xl @3xl:text-2xl"
 			>
 				{arenaName}
 				{#if battle.difficulty === 'Easy'}
@@ -265,7 +265,7 @@
 					>
 				{/if}
 			</h1>
-			<p class="text-sm text-slate-200 text-shadow-black/60 text-shadow-sm">
+			<p class="text-sm text-slate-200 text-shadow-black/60 text-shadow-sm @3xl:text-base">
 				{#if waiting}
 					<span data-testid="round">Open battle</span>
 				{:else if battle.round > 0}

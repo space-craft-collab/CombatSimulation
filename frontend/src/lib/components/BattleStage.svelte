@@ -33,9 +33,11 @@
      button off a phone's screen. The pictures keep their free floor from
      52 % of their height down at any of these ratios, so the rows'
      heights hold for every arena. Without a picture, a plain sky and
-     floor meet at that same height. -->
+     floor meet at that same height.
+     A container: the monsters grow with its width, without steps, and
+     their plates and text take one more step once it is wide. -->
 <div
-	class="relative isolate aspect-[8/5] overflow-hidden rounded-lg border border-slate-800 bg-[linear-gradient(to_bottom,var(--color-slate-900),var(--color-slate-700)_52%,var(--color-slate-500)_52%,var(--color-slate-600)_53%,var(--color-slate-800))] sm:aspect-video"
+	class="@container relative isolate aspect-[8/5] overflow-hidden rounded-lg border border-slate-800 bg-[linear-gradient(to_bottom,var(--color-slate-900),var(--color-slate-700)_52%,var(--color-slate-500)_52%,var(--color-slate-600)_53%,var(--color-slate-800))] sm:aspect-video"
 	data-testid="stage"
 	bind:this={stage}
 >
@@ -64,8 +66,8 @@
 	>
 		<h2
 			class={[
-				'absolute left-2 max-w-[20%] truncate rounded bg-slate-950/60 px-1.5 text-[10px] leading-3.5 font-semibold text-slate-300 sm:max-w-[30%] sm:text-xs sm:leading-4',
-				row === 'back' ? 'top-7 sm:top-11' : 'bottom-1.5'
+				'absolute left-2 max-w-[20%] truncate rounded bg-slate-950/60 px-1.5 text-[10px] leading-3.5 font-semibold text-slate-300 sm:max-w-[30%] sm:text-xs sm:leading-4 @3xl:text-sm @3xl:leading-5',
+				row === 'back' ? 'top-7 sm:top-11 @3xl:top-12' : 'bottom-1.5'
 			]}
 		>
 			{side.label}
@@ -77,7 +79,7 @@
 			]}
 		>
 			{#each side.monsters as monster (monster.combatant.slot)}
-				<li class={['pointer-events-auto w-1/3', row === 'back' ? 'sm:w-40' : 'sm:w-48']}>
+				<li class={['pointer-events-auto w-1/3', row === 'back' ? 'sm:w-[26cqw]' : 'sm:w-[31cqw]']}>
 					<StageMonster {monster} {row} {centerOf} />
 				</li>
 			{:else}
