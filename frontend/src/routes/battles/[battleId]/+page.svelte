@@ -238,227 +238,235 @@
 	<title>Battle in {arenaName} · Orleans Monster Arena</title>
 </svelte:head>
 
-<div class="flex flex-col gap-4">
+<!-- On a phone on its side the controls stand beside the stage, which
+     stays in view and no higher than the screen. -->
+<div class="flex flex-col gap-4 short:flex-row short:items-start">
 	<!-- The title rides on the stage: below it, a phone has no room to spare. -->
-	<BattleStage
-		arenaId={battle.arenaId}
-		away={{
-			label: away[0] ? ownerOf(away[0]) : 'Opponent',
-			monsters: onStage(away, canAct && targeted, target, (slot) => (pickedTarget = slot))
-		}}
-		home={{
-			label: home[0] ? ownerOf(home[0]) : 'Challenger',
-			monsters: onStage(home, canAct, actor, (slot) => (pickedActor = slot))
-		}}
-		emptySeat={waiting ? 'Waiting for an opponent…' : 'Nobody joined.'}
+	<div
+		class="short:sticky short:top-2 short:max-w-[calc((100dvh-1rem)*16/9)] short:min-w-0 short:flex-[2_1_0]"
 	>
-		{#snippet title()}
-			<h1
-				class="flex items-baseline gap-2 text-base font-bold text-shadow-black/60 text-shadow-sm sm:text-xl @3xl:text-2xl"
-			>
-				{arenaName}
-				{#if battle.difficulty === 'Easy'}
-					<span
-						class="rounded-full border border-emerald-500/60 bg-slate-950/60 px-2 py-0.5 text-xs font-semibold text-emerald-300 text-shadow-none"
-						title="The bot's monsters entered weakened"
-						data-testid="difficulty">Easy</span
-					>
-				{/if}
-			</h1>
-			<p class="text-sm text-slate-200 text-shadow-black/60 text-shadow-sm @3xl:text-base">
-				{#if waiting}
-					<span data-testid="round">Open battle</span>
-				{:else if battle.round > 0}
-					<span data-testid="round">Round {battle.round}</span>
-				{/if}
-				{#if (canAct || live.moved) && secondsLeft !== null}
-					<span class="text-slate-400">·</span>
-					<span class={secondsLeft <= 10 ? 'text-red-400' : ''} data-testid="countdown">
-						{secondsLeft}s {canAct ? 'to move' : 'left'}
-					</span>
-				{/if}
-			</p>
-		{/snippet}
-	</BattleStage>
-
-	{#if live.feed === 'offline' && (inProgress || waiting)}
-		<p class="rounded border border-amber-500 p-3 text-sm text-amber-300" role="status">
-			The live connection is down. Reload the page to catch up.
-		</p>
-	{/if}
-
-	{#if waiting && player.loaded}
-		<section
-			class="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-4"
-			data-testid="waiting"
+		<BattleStage
+			arenaId={battle.arenaId}
+			away={{
+				label: away[0] ? ownerOf(away[0]) : 'Opponent',
+				monsters: onStage(away, canAct && targeted, target, (slot) => (pickedTarget = slot))
+			}}
+			home={{
+				label: home[0] ? ownerOf(home[0]) : 'Challenger',
+				monsters: onStage(home, canAct, actor, (slot) => (pickedActor = slot))
+			}}
+			emptySeat={waiting ? 'Waiting for an opponent…' : 'Nobody joined.'}
 		>
-			{#if playerId}
-				<div>
-					<h2 class="text-xl font-bold">Waiting for an opponent</h2>
-					<p class="mt-1 text-sm text-slate-400">
-						Players who open {arenaName} see your battle and can join it; you can also send them this
-						page's address.
-						{#if secondsLeft !== null && secondsLeft > 0}
-							It stays open for another
-							<span class="text-slate-200 tabular-nums" data-testid="join-countdown"
-								>{clockOf(secondsLeft)}</span
-							>.
-						{:else if secondsLeft === 0}
-							Its time is up; it closes in a moment.
-						{/if}
-					</p>
-				</div>
-				<!-- Offered at once, not after a while (ADR-0007). -->
-				<div class="flex flex-col gap-2 border-t border-slate-800 pt-3" data-testid="bot-offer">
-					<p class="font-medium">Rather not wait? Play the bot instead.</p>
-					<DifficultyChoice bind:value={botDifficulty} disabled={live.submitting} />
-					<button
-						class="rounded-lg bg-amber-500 px-4 py-3 text-lg font-semibold text-slate-950 enabled:cursor-pointer disabled:opacity-40"
-						type="button"
-						disabled={live.submitting}
-						onclick={seatBot}
-						data-testid="bot-instead"
-					>
-						{live.submitting ? 'Bringing in the bot…' : 'Fight the bot instead'}
-					</button>
-					{#if live.failure}
-						<p class="text-sm text-red-400" role="alert">{live.failure}</p>
-					{/if}
-				</div>
-			{:else}
-				<div>
-					<h2 class="text-xl font-bold">{homeId} is waiting for an opponent</h2>
-					<p class="mt-1 text-sm text-slate-400">Pick a team in {arenaName} to take them on.</p>
-				</div>
-				<!-- The path comes from resolve(); the rule only cannot see past the query appended to it. -->
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a
-					class="rounded-lg bg-amber-500 px-4 py-3 text-center text-lg font-semibold text-slate-950"
-					href={resolve('/arenas/[arenaId]', { arenaId: battle.arenaId }) +
-						inviteQuery(battle.battleId)}
-					data-testid="join-link"
+			{#snippet title()}
+				<h1
+					class="flex items-baseline gap-2 text-base font-bold text-shadow-black/60 text-shadow-sm sm:text-xl @3xl:text-2xl"
 				>
-					Pick a team and join
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			{/if}
-		</section>
-	{/if}
+					{arenaName}
+					{#if battle.difficulty === 'Easy'}
+						<span
+							class="rounded-full border border-emerald-500/60 bg-slate-950/60 px-2 py-0.5 text-xs font-semibold text-emerald-300 text-shadow-none"
+							title="The bot's monsters entered weakened"
+							data-testid="difficulty">Easy</span
+						>
+					{/if}
+				</h1>
+				<p class="text-sm text-slate-200 text-shadow-black/60 text-shadow-sm @3xl:text-base">
+					{#if waiting}
+						<span data-testid="round">Open battle</span>
+					{:else if battle.round > 0}
+						<span data-testid="round">Round {battle.round}</span>
+					{/if}
+					{#if (canAct || live.moved) && secondsLeft !== null}
+						<span class="text-slate-400">·</span>
+						<span class={secondsLeft <= 10 ? 'text-red-400' : ''} data-testid="countdown">
+							{secondsLeft}s {canAct ? 'to move' : 'left'}
+						</span>
+					{/if}
+				</p>
+			{/snippet}
+		</BattleStage>
+	</div>
 
-	{#if verdict}
-		<section
-			class="rounded-lg border border-slate-700 bg-slate-900 p-4 text-center"
-			data-testid="battle-result"
-		>
-			<h2 class="text-xl font-bold">{verdict.title}</h2>
-			<p class="mt-1 text-sm text-slate-400">{verdict.detail}</p>
-			<p class="mt-4 flex flex-wrap justify-center gap-3">
-				<!-- The path comes from resolve(); the rule only cannot see past the query appended to it. -->
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a class="rounded bg-amber-500 px-4 py-2 font-semibold text-slate-950" href={fightAgain}>
-					Fight again
-				</a>
-				<a class="rounded border border-slate-600 px-4 py-2" href={resolve('/')}>All arenas</a>
+	<div class="flex flex-col gap-4 short:min-w-60 short:flex-[1_1_0]">
+		{#if live.feed === 'offline' && (inProgress || waiting)}
+			<p class="rounded border border-amber-500 p-3 text-sm text-amber-300" role="status">
+				The live connection is down. Reload the page to catch up.
 			</p>
-			{#if record}
-				<p class="mt-3 text-sm">
+		{/if}
+
+		{#if waiting && player.loaded}
+			<section
+				class="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-4"
+				data-testid="waiting"
+			>
+				{#if playerId}
+					<div>
+						<h2 class="text-xl font-bold">Waiting for an opponent</h2>
+						<p class="mt-1 text-sm text-slate-400">
+							Players who open {arenaName} see your battle and can join it; you can also send them this
+							page's address.
+							{#if secondsLeft !== null && secondsLeft > 0}
+								It stays open for another
+								<span class="text-slate-200 tabular-nums" data-testid="join-countdown"
+									>{clockOf(secondsLeft)}</span
+								>.
+							{:else if secondsLeft === 0}
+								Its time is up; it closes in a moment.
+							{/if}
+						</p>
+					</div>
+					<!-- Offered at once, not after a while (ADR-0007). -->
+					<div class="flex flex-col gap-2 border-t border-slate-800 pt-3" data-testid="bot-offer">
+						<p class="font-medium">Rather not wait? Play the bot instead.</p>
+						<DifficultyChoice bind:value={botDifficulty} disabled={live.submitting} />
+						<button
+							class="rounded-lg bg-amber-500 px-4 py-3 text-lg font-semibold text-slate-950 enabled:cursor-pointer disabled:opacity-40"
+							type="button"
+							disabled={live.submitting}
+							onclick={seatBot}
+							data-testid="bot-instead"
+						>
+							{live.submitting ? 'Bringing in the bot…' : 'Fight the bot instead'}
+						</button>
+						{#if live.failure}
+							<p class="text-sm text-red-400" role="alert">{live.failure}</p>
+						{/if}
+					</div>
+				{:else}
+					<div>
+						<h2 class="text-xl font-bold">{homeId} is waiting for an opponent</h2>
+						<p class="mt-1 text-sm text-slate-400">Pick a team in {arenaName} to take them on.</p>
+					</div>
 					<!-- The path comes from resolve(); the rule only cannot see past the query appended to it. -->
 					<!-- eslint-disable svelte/no-navigation-without-resolve -->
 					<a
-						class="text-slate-300 underline underline-offset-4"
-						href={record}
-						data-testid="record-link">Your record and last battles</a
+						class="rounded-lg bg-amber-500 px-4 py-3 text-center text-lg font-semibold text-slate-950"
+						href={resolve('/arenas/[arenaId]', { arenaId: battle.arenaId }) +
+							inviteQuery(battle.battleId)}
+						data-testid="join-link"
 					>
+						Pick a team and join
+					</a>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				</p>
-			{/if}
-		</section>
-	{/if}
-
-	{#if canAct && actor && ability && move}
-		<section aria-labelledby="abilities-heading">
-			<h2 id="abilities-heading" class="mb-1 text-sm font-semibold text-slate-400">
-				{nameOf(actor.speciesId)}'s abilities
-			</h2>
-			<AbilityPicker
-				abilities={actor.abilities.map((cooldown) => ({
-					ability: abilityOf(cooldown.abilityId),
-					cooldown
-				}))}
-				selected={ability.id}
-				onselect={pickAbility}
-			/>
-		</section>
-
-		<!-- Stays in reach while the log below grows. -->
-		<section class="sticky bottom-0 flex flex-col gap-2 bg-slate-950/95 py-3">
-			{#if hint}
-				<p
-					class={[
-						'text-center text-sm font-medium',
-						hint.effectiveness === 'Strong' ? 'text-emerald-300' : 'text-red-300'
-					]}
-					data-testid="matchup"
-				>
-					{ability.name} is {hint.text}.
-				</p>
-			{/if}
-			<button
-				class="rounded-lg bg-amber-500 px-4 py-3 text-lg leading-snug font-semibold text-slate-950 disabled:opacity-40"
-				type="button"
-				disabled={live.submitting}
-				onclick={submit}
-				data-testid="strike"
-			>
-				{#if targeted && target}
-					{nameOf(actor.speciesId)} uses {ability.name} on {nameOf(target.speciesId)}
-				{:else}
-					{nameOf(actor.speciesId)} uses {ability.name}
 				{/if}
-			</button>
-			<p class="text-center text-xs text-slate-400">
-				{targeted
-					? 'Tap a monster to change who acts or whom it targets.'
-					: 'Tap one of your monsters to change who acts.'}
-			</p>
-			{#if live.failure}
-				<p class="text-sm text-red-400" role="alert">{live.failure}</p>
-			{/if}
-		</section>
-	{:else if live.moved}
-		<!-- Against a human, the round waits for the other side's move. -->
-		<section
-			class="sticky bottom-0 flex flex-col gap-1 bg-slate-950/95 py-3 text-center"
-			role="status"
-			data-testid="waiting-for-move"
-		>
-			<p class="text-lg font-semibold">Your move is in.</p>
-			<p class="text-sm text-slate-400">
-				Waiting for {away[0] ? ownerOf(away[0]) : 'your opponent'}. The round is played once they
-				move{secondsLeft !== null ? `, or in ${secondsLeft}s` : ''}.
-			</p>
-		</section>
-	{:else if player.loaded && playerId === null && inProgress}
-		<p class="text-center text-sm text-slate-400">You are watching this battle.</p>
-	{/if}
+			</section>
+		{/if}
 
-	{#if live.rounds.length > 0}
-		<section aria-labelledby="log-heading">
-			<h2 id="log-heading" class="mb-2 text-lg font-semibold">Battle log</h2>
-			<ol class="flex flex-col gap-2 text-sm" data-testid="battle-log">
-				{#each live.rounds.toReversed() as played (played.round)}
-					<li class="rounded border border-slate-800 p-2">
-						<span class="font-medium text-slate-300">Round {played.round}</span>
-						<ul class="mt-1 text-slate-400">
-							{#each played.events as happened, index (index)}
-								<li>{sentenceOf(happened, names)}</li>
-							{:else}
-								<li>No move was made.</li>
-							{/each}
-						</ul>
-					</li>
-				{/each}
-			</ol>
-		</section>
-	{/if}
+		{#if verdict}
+			<section
+				class="rounded-lg border border-slate-700 bg-slate-900 p-4 text-center"
+				data-testid="battle-result"
+			>
+				<h2 class="text-xl font-bold">{verdict.title}</h2>
+				<p class="mt-1 text-sm text-slate-400">{verdict.detail}</p>
+				<p class="mt-4 flex flex-wrap justify-center gap-3">
+					<!-- The path comes from resolve(); the rule only cannot see past the query appended to it. -->
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+					<a class="rounded bg-amber-500 px-4 py-2 font-semibold text-slate-950" href={fightAgain}>
+						Fight again
+					</a>
+					<a class="rounded border border-slate-600 px-4 py-2" href={resolve('/')}>All arenas</a>
+				</p>
+				{#if record}
+					<p class="mt-3 text-sm">
+						<!-- The path comes from resolve(); the rule only cannot see past the query appended to it. -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
+							class="text-slate-300 underline underline-offset-4"
+							href={record}
+							data-testid="record-link">Your record and last battles</a
+						>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</p>
+				{/if}
+			</section>
+		{/if}
+
+		{#if canAct && actor && ability && move}
+			<section aria-labelledby="abilities-heading">
+				<h2 id="abilities-heading" class="mb-1 text-sm font-semibold text-slate-400">
+					{nameOf(actor.speciesId)}'s abilities
+				</h2>
+				<AbilityPicker
+					abilities={actor.abilities.map((cooldown) => ({
+						ability: abilityOf(cooldown.abilityId),
+						cooldown
+					}))}
+					selected={ability.id}
+					onselect={pickAbility}
+				/>
+			</section>
+
+			<!-- Stays in reach while the log below grows. -->
+			<section class="sticky bottom-0 flex flex-col gap-2 bg-slate-950/95 py-3">
+				{#if hint}
+					<p
+						class={[
+							'text-center text-sm font-medium',
+							hint.effectiveness === 'Strong' ? 'text-emerald-300' : 'text-red-300'
+						]}
+						data-testid="matchup"
+					>
+						{ability.name} is {hint.text}.
+					</p>
+				{/if}
+				<button
+					class="rounded-lg bg-amber-500 px-4 py-3 text-lg leading-snug font-semibold text-slate-950 disabled:opacity-40"
+					type="button"
+					disabled={live.submitting}
+					onclick={submit}
+					data-testid="strike"
+				>
+					{#if targeted && target}
+						{nameOf(actor.speciesId)} uses {ability.name} on {nameOf(target.speciesId)}
+					{:else}
+						{nameOf(actor.speciesId)} uses {ability.name}
+					{/if}
+				</button>
+				<p class="text-center text-xs text-slate-400">
+					{targeted
+						? 'Tap a monster to change who acts or whom it targets.'
+						: 'Tap one of your monsters to change who acts.'}
+				</p>
+				{#if live.failure}
+					<p class="text-sm text-red-400" role="alert">{live.failure}</p>
+				{/if}
+			</section>
+		{:else if live.moved}
+			<!-- Against a human, the round waits for the other side's move. -->
+			<section
+				class="sticky bottom-0 flex flex-col gap-1 bg-slate-950/95 py-3 text-center"
+				role="status"
+				data-testid="waiting-for-move"
+			>
+				<p class="text-lg font-semibold">Your move is in.</p>
+				<p class="text-sm text-slate-400">
+					Waiting for {away[0] ? ownerOf(away[0]) : 'your opponent'}. The round is played once they
+					move{secondsLeft !== null ? `, or in ${secondsLeft}s` : ''}.
+				</p>
+			</section>
+		{:else if player.loaded && playerId === null && inProgress}
+			<p class="text-center text-sm text-slate-400">You are watching this battle.</p>
+		{/if}
+
+		{#if live.rounds.length > 0}
+			<section aria-labelledby="log-heading">
+				<h2 id="log-heading" class="mb-2 text-lg font-semibold">Battle log</h2>
+				<ol class="flex flex-col gap-2 text-sm" data-testid="battle-log">
+					{#each live.rounds.toReversed() as played (played.round)}
+						<li class="rounded border border-slate-800 p-2">
+							<span class="font-medium text-slate-300">Round {played.round}</span>
+							<ul class="mt-1 text-slate-400">
+								{#each played.events as happened, index (index)}
+									<li>{sentenceOf(happened, names)}</li>
+								{:else}
+									<li>No move was made.</li>
+								{/each}
+							</ul>
+						</li>
+					{/each}
+				</ol>
+			</section>
+		{/if}
+	</div>
 </div>

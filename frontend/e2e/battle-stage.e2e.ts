@@ -63,6 +63,30 @@ test('on a phone, a 3-vs-3 battle shows the stage, the abilities and the strike 
 	expect(listBottom).toBeLessThanOrEqual(strikeTop);
 });
 
+test.describe('on a phone on its side', () => {
+	test.use({ viewport: { width: 844, height: 390 } });
+
+	test('the controls stand beside the stage, and all of it fits the screen', async ({ page }) => {
+		await fightTheBot(page);
+
+		const stage = page.getByTestId('stage');
+		const abilities = page.getByRole('list', { name: 'Abilities' });
+		const strike = page.getByTestId('strike');
+		await expect(strike).toBeVisible();
+
+		// The header gives way; nothing needs scrolling.
+		await expect(page.getByRole('banner')).toBeHidden();
+		await expect(stage).toBeInViewport({ ratio: 1 });
+		await expect(abilities).toBeInViewport({ ratio: 1 });
+		await expect(strike).toBeInViewport({ ratio: 1 });
+
+		// Beside, not over the stage.
+		const stageRight = await stage.evaluate((element) => element.getBoundingClientRect().right);
+		const strikeLeft = await strike.evaluate((element) => element.getBoundingClientRect().left);
+		expect(stageRight).toBeLessThanOrEqual(strikeLeft);
+	});
+});
+
 test('a round played out on the stage ends where the battle stands', async ({ page }) => {
 	await fightTheBot(page);
 

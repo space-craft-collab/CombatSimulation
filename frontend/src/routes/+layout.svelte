@@ -11,8 +11,10 @@
 	let { children }: LayoutProps = $props();
 
 	// A battle's stage grows with a large screen; every other page keeps
-	// the narrow column, where its text reads best.
-	const width = $derived(page.route.id === '/battles/[battleId]' ? 'max-w-5xl' : 'max-w-3xl');
+	// the narrow column, where its text reads best. On a phone on its
+	// side, the battle takes the whole screen, without the header.
+	const battle = $derived(page.route.id === '/battles/[battleId]');
+	const width = $derived(battle ? 'max-w-5xl' : 'max-w-3xl');
 
 	// The nickname lives in the browser only; the server renders
 	// every page for a visitor it does not know.
@@ -24,7 +26,7 @@
 </svelte:head>
 
 <div class="min-h-screen bg-slate-950 text-slate-100">
-	<header class="border-b border-slate-800">
+	<header class={['border-b border-slate-800', battle && 'short:hidden']}>
 		<div class={['mx-auto flex items-center justify-between gap-4 px-4 py-3', width]}>
 			<a class="shrink-0 text-base font-bold sm:text-lg" href={resolve('/')}>
 				Orleans Monster Arena
@@ -50,7 +52,7 @@
 		</div>
 	</header>
 
-	<main class={['mx-auto px-4 py-6', width]}>
+	<main class={['mx-auto px-4 py-6', width, battle && 'short:py-2']}>
 		{@render children()}
 	</main>
 </div>

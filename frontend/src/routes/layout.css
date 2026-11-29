@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* A phone on its side: too low for the battle's stage above its controls. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
+
 /* The damage a monster just took, or the hit points it got back:
    shows as the blow lands, rises and fades. */
 @keyframes hit-flash {
