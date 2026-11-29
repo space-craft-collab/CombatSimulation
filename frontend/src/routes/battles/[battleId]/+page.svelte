@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import {
 		STRIKE,
@@ -124,6 +125,11 @@
 	const secondsLeft = $derived(secondsUntil(battle.turnDeadline, now));
 	// The bot the host may bring in instead of waiting.
 	let botDifficulty = $state<Difficulty>('Normal');
+	// On a phone, the log folds away while the battle runs: the stage
+	// shows the rounds, and the log would only push the page longer.
+	// A tap opens it; the battle's end opens it for good.
+	const roomy = new MediaQuery('(min-width: 40rem) and (min-height: 30.01rem)', false);
+	let logOpen = $derived(!inProgress || roomy.current);
 	const arenaName = $derived(
 		data.catalog.arenas.find((arena) => arena.id === battle.arenaId)?.name ?? battle.arenaId
 	);
@@ -450,8 +456,19 @@
 		{/if}
 
 		{#if live.rounds.length > 0}
-			<section aria-labelledby="log-heading">
-				<h2 id="log-heading" class="mb-2 text-lg font-semibold">Battle log</h2>
+			<details class="group" bind:open={logOpen} data-testid="battle-log-panel">
+				<summary
+					class="mb-2 flex cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden"
+				>
+					<span class="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true"
+						>▸</span
+					>
+					<h2 class="text-lg font-semibold">Battle log</h2>
+					<span class="text-sm text-slate-400 group-open:hidden">
+						{live.rounds.length}
+						{live.rounds.length === 1 ? 'round' : 'rounds'}
+					</span>
+				</summary>
 				<ol class="flex flex-col gap-2 text-sm" data-testid="battle-log">
 					{#each live.rounds.toReversed() as played (played.round)}
 						<li class="rounded border border-slate-800 p-2">
@@ -466,7 +483,7 @@
 						</li>
 					{/each}
 				</ol>
-			</section>
+			</details>
 		{/if}
 	</div>
 </div>

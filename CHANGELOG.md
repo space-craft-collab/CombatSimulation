@@ -46,7 +46,7 @@ are as they were.
 - Playwright: 3 against 3 fits a 390 x 660 screen with the
   abilities and the strike button uncovered, and an 844 x 390
   one with them beside the stage; a played round ends on the
-  battle's real state.
+  battle's real state; on a phone the log stays folded.
 
 #### Changed
 - The stage is 8:5 on a phone and 16:9 from `sm:` up, and
@@ -60,6 +60,8 @@ are as they were.
 - On a phone on its side (landscape, at most 480 px high) the
   battle page drops the header and sets the abilities and the
   strike button beside the stage, which fits the screen.
+- On a phone the battle log is folded to one line while the
+  battle runs; a tap opens it, the battle's end opens it.
 - The waiting and the result card follow the stage instead
   of preceding it.
 - While a round plays, only what the stage draws lags

@@ -100,3 +100,19 @@ test('a round played out on the stage ends where the battle stands', async ({ pa
 
 	await expect.poll(() => shownHitPoints(page)).toEqual(await shownHitPoints(settled));
 });
+
+test('on a phone, the battle log stays folded while the battle runs, and a tap opens it', async ({
+	page
+}) => {
+	await fightTheBot(page);
+
+	await page.getByTestId('strike').click();
+	await expect(page.getByTestId('round')).toHaveText('Round 2');
+
+	const log = page.getByTestId('battle-log');
+	await expect(page.getByTestId('battle-log-panel')).toContainText('1 round');
+	await expect(log).toBeHidden();
+
+	await page.getByText('Battle log').click();
+	await expect(log).toBeVisible();
+});
