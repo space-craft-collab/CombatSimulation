@@ -3,7 +3,7 @@
 # The frontend's whole toolchain: Node and npm exist only in these
 # images (ADR-0004). One pinned Node version serves development,
 # the build and the runtime.
-FROM node:24.22.3-trixie-slim AS base
+FROM node:24.23.0-trixie-slim AS base
 WORKDIR /app
 
 # Development: the sources are bind-mounted (compose.yaml).
