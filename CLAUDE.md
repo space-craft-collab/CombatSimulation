@@ -6,6 +6,8 @@
 
 - All code in **English**
 - All comments in **English**
+- Everything else in the repo too: docs, ADRs, diagrams,
+  changelog, commit messages
 - XML doc comments (`///`) required for:
   - All `public` classes
   - All `public` methods
@@ -67,6 +69,10 @@ public CombatResult Resolve(Unit attacker, Unit defender)
 
 ## Dependencies & Abstractions
 
+- **The stack is settled in the ADRs** (`docs/adr/`). Do not
+  propose alternatives unless asked.
+- **npm packages:** follow "Frontend dependencies" in
+  `CONTRIBUTING.md` before adding or bumping one.
 - **Interfaces only where they carry real value.** Cross-module
   contracts in `<Module>.Contracts` and Orleans grain interfaces
   are wanted (see ADR-0005).
@@ -104,6 +110,8 @@ since folders are not compiler-checked.
 ## Tests
 
 - **xUnit v3** (the v3 line, not v2)
+- Run them with `dotnet run --project`, not `dotnet test`
+  (see `CONTRIBUTING.md`)
 - Arrange / Act / Assert layout
 - Test names: `Method_Scenario_ExpectedResult`
 
