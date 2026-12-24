@@ -2,7 +2,7 @@
   "descriptionHash": "3928C02C721FEC4E662F02819C2D4AA57769BFAEA648D3764F861149F3EE67E6926EE7B849709BF13C1391084EEEBB6562982F81DA7538A93EE3007B6543EF6F",
   "descriptionLocation": "../../../../docs/api/openapi.json",
   "lockFileVersion": "1.0.0",
-  "kiotaVersion": "1.38.0",
+  "kiotaVersion": "1.40.0",
   "clientClassName": "ArenaApiClient",
   "typeAccessModifier": "Public",
   "clientNamespaceName": "ApiSdk",
