@@ -187,4 +187,11 @@ production image.
 - [SvelteKit `adapter-node`](https://svelte.dev/docs/kit/adapter-node).
 - [Kiota](https://learn.microsoft.com/openapi/kiota/overview).
 
+## Corrections
+
+- **2026-12-24:** the decision says a release must be a week
+  old. That was true when this ADR was accepted; since this
+  date it is two weeks. The decision itself, to let a release
+  age before it is used, is unchanged.
+
 [ADR-0002]: 0002-orleans-cohosted.md

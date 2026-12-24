@@ -58,7 +58,7 @@ updates:
       interval: weekly
 
   # The frontend's npm packages, all pinned to exact versions. A
-  # release has to be a week old, like frontend/.npmrc demands;
+  # release has to be two weeks old, like frontend/.npmrc demands;
   # each PR still gets the malware check (CONTRIBUTING.md).
   - package-ecosystem: npm
     directory: "/frontend"
@@ -66,7 +66,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     cooldown:
-      default-days: 7
+      default-days: 14
     ignore:
       # Follows the Node major of frontend/Dockerfile.
       - dependency-name: "@types/node"

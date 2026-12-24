@@ -225,9 +225,12 @@ docker compose up
 - Every package is pinned to an exact version (no
   `^` or `~` ranges), and `package-lock.json` is
   committed. Images and CI install with `npm ci`.
-- A version must be a week old before npm resolves
+- A version must be two weeks old before npm resolves
   it (`min-release-age`). Malware in a fresh release
-  is usually found within days.
+  is usually found within days. Only a fix for a
+  vulnerability that affects this project may come in
+  sooner, with `--min-release-age=0` on the command
+  line and the same malware check.
 - No package runs a script while it is installed
   (`ignore-scripts`).
 
