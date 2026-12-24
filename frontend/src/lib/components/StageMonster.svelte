@@ -103,8 +103,9 @@
 			></span>
 			<span
 				class="truncate text-xs leading-3.5 font-semibold sm:text-sm sm:leading-4 @3xl:text-base @3xl:leading-5"
-				>{monster.name}</span
 			>
+				{monster.name}
+			</span>
 		</span>
 		<span class="sr-only">{monster.owner}</span>
 		{#if standing}

@@ -74,8 +74,10 @@
 							<MonsterSprite speciesId={species.id} class="h-10 w-10" />
 							<span
 								class="absolute -top-1.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-slate-600 text-[10px] leading-none text-slate-100"
-								aria-hidden="true">✕</span
+								aria-hidden="true"
 							>
+								✕
+							</span>
 							<span class="sr-only">Remove {species.name} from the team</span>
 						</button>
 					{:else}

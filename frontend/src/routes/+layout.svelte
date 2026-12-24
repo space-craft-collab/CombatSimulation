@@ -45,8 +45,9 @@
 					<span class="max-sm:sr-only">Playing as</span>
 					<span
 						class="font-semibold text-slate-200 underline decoration-slate-600 underline-offset-4"
-						>{player.nickname}</span
 					>
+						{player.nickname}
+					</span>
 				</a>
 			{/if}
 		</div>

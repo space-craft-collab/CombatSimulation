@@ -272,8 +272,10 @@
 						<span
 							class="rounded-full border border-emerald-500/60 bg-slate-950/60 px-2 py-0.5 text-xs font-semibold text-emerald-300 text-shadow-none"
 							title="The bot's monsters entered weakened"
-							data-testid="difficulty">Easy</span
+							data-testid="difficulty"
 						>
+							Easy
+						</span>
 					{/if}
 				</h1>
 				<p class="text-sm text-slate-200 text-shadow-black/60 text-shadow-sm @3xl:text-base">
@@ -313,9 +315,9 @@
 							page's address.
 							{#if secondsLeft !== null && secondsLeft > 0}
 								It stays open for another
-								<span class="text-slate-200 tabular-nums" data-testid="join-countdown"
-									>{clockOf(secondsLeft)}</span
-								>.
+								<span class="text-slate-200 tabular-nums" data-testid="join-countdown">
+									{clockOf(secondsLeft)}
+								</span>.
 							{:else if secondsLeft === 0}
 								Its time is up; it closes in a moment.
 							{/if}
@@ -380,8 +382,10 @@
 						<a
 							class="text-slate-300 underline underline-offset-4"
 							href={record}
-							data-testid="record-link">Your record and last battles</a
+							data-testid="record-link"
 						>
+							Your record and last battles
+						</a>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</p>
 				{/if}
@@ -460,9 +464,9 @@
 				<summary
 					class="mb-2 flex cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden"
 				>
-					<span class="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true"
-						>▸</span
-					>
+					<span class="text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true">
+						▸
+					</span>
 					<h2 class="text-lg font-semibold">Battle log</h2>
 					<span class="text-sm text-slate-400 group-open:hidden">
 						{live.rounds.length}

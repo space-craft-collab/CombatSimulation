@@ -116,16 +116,18 @@
 										'shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold',
 										BADGES[line.ending]
 									]}
-									data-testid="history-result">{line.result}</span
+									data-testid="history-result"
 								>
+									{line.result}
+								</span>
 								{#if line.opponent}
-									<span class="truncate font-medium" data-testid="history-opponent"
-										>{line.opponent}</span
-									>
+									<span class="truncate font-medium" data-testid="history-opponent">
+										{line.opponent}
+									</span>
 								{/if}
-								<time class="ml-auto shrink-0 text-xs text-slate-400" datetime={line.completedAt}
-									>{whenOf(line.completedAt, hydrated ? undefined : 'UTC')}</time
-								>
+								<time class="ml-auto shrink-0 text-xs text-slate-400" datetime={line.completedAt}>
+									{whenOf(line.completedAt, hydrated ? undefined : 'UTC')}
+								</time>
 							</span>
 							<span class="text-sm text-slate-400">
 								<span data-testid="history-arena">{line.arenaName}</span>
