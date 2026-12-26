@@ -193,5 +193,11 @@ production image.
   old. That was true when this ADR was accepted; since this
   date it is two weeks. The decision itself, to let a release
   age before it is used, is unchanged.
+- **2026-12-26:** an addition, not a mistake: the CORS rule above
+  is right for two addresses, as the code has it and development
+  uses it. For Azure, [ADR-0014] plans one shared address, routed
+  by path, where the browser needs no CORS. It still calls the API
+  and the hub directly; the decision itself is unchanged.
 
 [ADR-0002]: 0002-orleans-cohosted.md
+[ADR-0014]: 0014-orleans-backplane.md

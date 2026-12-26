@@ -74,9 +74,11 @@ Phases 6+ are indicative and will be detailed when reached.
 to nothing while nobody plays, and a battle does not care which
 replica it runs on or whether that replica survives.
 
-The order is on purpose: everything up to the trial run is
-proven locally first, and the trial run shows early whether the
-silos find each other in Azure.
+The order is on purpose: everything the trial run needs is built
+and proven locally first, the migrations above all, since outside
+Development the host does not migrate. The trial run then shows
+whether the silos find each other in Azure before the game is made
+ready for the public.
 
 ### Checklist
 
@@ -98,45 +100,73 @@ silos find each other in Azure.
       the container is stopped
 - [ ] CI builds the image on every push, without publishing it
 
-**3. Trial run in Azure**
-
-- [ ] **Decision:** how the Azure resources are created (Bicep
-      files in the repo, or by hand), and the region
-- [ ] Two replicas find each other and share a battle; delete
-      the resources afterwards
-- [ ] Measure the cold start, and check that an open SignalR
-      connection keeps a replica alive
-
-**4. Backplane and migrations**
+**3. Backplane and migrations**
 
 - [ ] The relay of
       [ADR-0014](adr/0014-orleans-backplane.md): a watcher on
       one silo follows a battle on another, also after the
       battle's silo crashed
-- [ ] SignalR connections stay on their replica
+- [ ] The relay also delivers the end of a battle its grain has
+      already handed over: the final state comes from SQL
+- [ ] The frontend repeats a failed `Watch` until the battle
+      answers again, instead of staying offline
+- [ ] The frontend works with an API address that has a path
+      (`/api`), as behind the shared address in Azure
 - [ ] One migration bundle per module, in one image, built from
       the same `Dockerfile`
+
+**4. Trial run in Azure**
+
+- [ ] **Decision:** how the Azure resources are created (Bicep
+      files in the repo, or by hand), and the region
+- [ ] A workflow started by hand builds the images and pushes them
+      to the GitHub Container Registry; a push to `main` still
+      publishes nothing
+- [ ] The migration image brings the empty database up to date
+- [ ] Two replicas find each other and share a battle; delete
+      the resources afterwards
+- [ ] Frontend and API share one address, routed by path, with
+      session affinity: SignalR connects with two replicas, over
+      long polling too. If affinity fails there, the client uses
+      WebSockets without negotiating
+- [ ] Measure the cold start twice, until the page shows and until
+      a battle can start, with the database paused too; check that
+      an open SignalR connection keeps a replica alive
 
 **5. Ready for the public**
 
 - [ ] Rate limit per IP address: about 10 new battles a minute,
-      more for reads and moves. Behind the ingress the caller's
-      address comes from the forwarded headers
+      20 live connections at a time, and about 300 other requests
+      a minute, enough for 20 people behind one address (the arena
+      page alone reads 15 times a minute). Behind the ingress the
+      caller's address comes from the forwarded headers
+- [ ] The frontend server passes its visitor's address on when it
+      renders a page, or all visitors would share one limit. The
+      host believes it only if the call proves to come from the
+      frontend, by a secret kept in Azure
+- [ ] The frontend server keeps the Catalog in memory: it changes
+      only with a new version
 - [ ] At most about 50 open battles per arena: listing an arena
       asks every one of them
 - [ ] Managed identities for Azure SQL and Table Storage; the
       connection strings stay for local use
 - [ ] Database calls are retried while the paused database wakes
 - [ ] `/health/ready` is asked at startup only and `/health`
-      afterwards, or the checks keep the database awake
-- [ ] The frontend says that the server is waking up instead of
-      showing an error
+      afterwards, or the checks keep the database awake. The
+      startup check allows for the minute a paused database needs,
+      or Azure restarts the host while it waits
+- [ ] The start page shows without the Catalog and says that the
+      server is waking up, instead of waiting or showing an error
 - [ ] A note at the nickname: names are not protected, do not
       use a real one
+- [ ] An imprint and a privacy page, linked from every page. Name
+      and address come from the configuration, never from the
+      repository
 
 **6. Deployment**
 
-- [ ] Release workflow on a version tag, and a manual run for an
+- [ ] The workflow of part 4 becomes the release workflow: it runs
+      on a version tag and deploys, and a manual run deploys an
       existing version ([ADR-0015](adr/0015-deployment.md))
 - [ ] Both Container Apps, the migration job, Azure SQL (free
       offer, set to pause at its limit) and the storage account
@@ -151,8 +181,9 @@ silos find each other in Azure.
   leaves the old one running, tried once on purpose.
 - The game can be played under a public address, and the README
   links to it.
-- No replica runs without visitors. The cold start is measured;
-  the target is under 30 seconds.
+- No replica runs without visitors. The cold start is measured:
+  the page shows in under 30 seconds, and a battle can start in
+  under 2 minutes, the paused database included.
 - Limits, the replica cap and the budget alert are in place, and
   neither the repository nor an image holds a password.
 - ADR-0014 and ADR-0015 are Accepted.

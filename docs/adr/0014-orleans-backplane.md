@@ -40,10 +40,22 @@ the connections it holds itself.
 - **A renewal closes the gap.** Rounds played between a crash and
   the renewal reached no observer. The grain answers a renewal
   with where the battle stands, and the relay brings its watchers
-  up to date if they are behind, also when the battle ended
-  meanwhile.
+  up to date if they are behind.
+- **An ended battle is read from the cold store.** Its grain has
+  handed over and cleared its state ([ADR-0003]) and answers like
+  a battle that never existed. The relay then reads the final
+  state the way `GET /battles/{id}` does, sends it to its watchers
+  and ends the subscription.
 - The observer interface sits with the grain interfaces in
-  `Battles.Grains.Abstractions` ([ADR-0005]).
+  `Battles.Grains.Abstractions` ([ADR-0005]). Its messages are
+  types of their own there, made for the Orleans serializer: the
+  hub's messages are internal to `Battles` and use its domain
+  types. The relay maps one onto the other.
+- **A connection stays on its replica through session affinity.**
+  In Azure the frontend and the API share one address, and the
+  ingress routes by path (`/api` to the host). The affinity cookie
+  is then a first-party one, and SignalR keeps its negotiation and
+  its fallback transports.
 
 ## Consequences
 
@@ -57,11 +69,16 @@ the connections it holds itself.
     needs tests with two silos, one of which is killed.
   - After a crash a watcher may wait up to one renewal interval
     for the next round.
+  - A client that reconnects right after a crash may find its
+    battle unreachable for some seconds. SignalR restores the
+    connection only, so the frontend has to repeat a failed
+    `Watch`.
 - **Neutral / follow-ups:**
-  - A SignalR connection has to stay on the replica it was
-    negotiated with. The ingress needs session affinity, or the
-    client connects over WebSockets without negotiating. Redis
-    would need the same.
+  - Whether session affinity also holds behind the routing by path
+    is not documented; the trial run in Azure checks it. If it
+    does not, the client connects over WebSockets without
+    negotiating, which needs no affinity but has no fallback
+    transport.
   - The interval is set while building the crash test.
 
 ## Alternatives considered
@@ -76,11 +93,15 @@ the connections it holds itself.
 ## References
 
 - [ADR-0002]: the co-hosted silo and its hub context
+- [ADR-0003]: the hand-over that clears an ended battle
+- [ADR-0004]: how the browser reaches the API
 - [ADR-0005]: where grain interfaces live
 - [ADR-0007]: round deltas over SignalR
 - [ADR-0015]: the deployment this has to fit
 
 [ADR-0002]: 0002-orleans-cohosted.md
+[ADR-0003]: 0003-no-outbox.md
+[ADR-0004]: 0004-sveltekit-frontend.md
 [ADR-0005]: 0005-inter-module-services.md
 [ADR-0007]: 0007-turn-based.md
 [ADR-0015]: 0015-deployment.md
