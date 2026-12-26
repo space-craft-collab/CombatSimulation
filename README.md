@@ -14,7 +14,7 @@ backend, with a **SvelteKit** frontend.
 
 ## Status
 
-Phases 0–4 are done; Phase 5 (scale-out) is next. In
+Phases 0–4 are done; Phase 5 (scale-out) is under way. In
 the browser a visitor picks a nickname, an arena and a
 team, fights the bot or waits for a human, and finds
 their record on a dashboard. Six species in three

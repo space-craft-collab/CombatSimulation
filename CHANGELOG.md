@@ -18,6 +18,14 @@ this file's history ([Phases 0–3][full-changelog],
 
 ## [Unreleased]
 
+### Phase 5 — Scale-out
+
+#### Decided
+- [ADR-0014](docs/adr/0014-orleans-backplane.md) (Proposed):
+  grain observers carry round deltas between silos.
+- [ADR-0015](docs/adr/0015-deployment.md) (Proposed): released
+  by version tag, scaled to zero, at most two replicas.
+
 ### Between phases — Maintenance, December 2026
 
 #### Changed

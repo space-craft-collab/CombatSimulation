@@ -22,6 +22,8 @@ new entries.
 | 0011 | [Require SQL Server for the cold path, in tests too](0011-sql-server-required.md) | Accepted |
 | 0012 | [Combat rules: abilities with cooldowns, no dice](0012-combat-rules.md) | Accepted |
 | 0013 | [Bot difficulty: an Easy bot is weakened on entry](0013-bot-difficulty.md) | Accepted |
+| 0014 | [Grain observers carry round deltas between silos](0014-orleans-backplane.md) | Proposed |
+| 0015 | [Released by tag, scaled to zero](0015-deployment.md) | Proposed |
 
 ## Diagrams
 

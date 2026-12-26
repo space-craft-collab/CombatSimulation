@@ -46,11 +46,12 @@ this file's history ([Phases 1–3][full-roadmap],
   Phase 4 was under way, so the rest of the frontend is built
   on the final battle model; numbered 4.5 so the later phases
   keep the numbers the ADRs refer to.
-- **Phase 5 — Scale-out** ⬅ next
+- **Phase 5 — Scale-out** ⬅ current
   Multi-silo on Azure Container Apps, cluster membership over
-  Table Storage, a SignalR backplane so round deltas reach
-  watchers connected to another silo, a migration bundle for
-  the cold-path schemas.
+  Table Storage, Orleans as the backplane so round deltas reach
+  watchers connected to another silo
+  ([ADR-0014](adr/0014-orleans-backplane.md)), and the first
+  public deployment ([ADR-0015](adr/0015-deployment.md)).
 - **Phase 6 — Auth & accounts**
   JWT bearer auth + ASP.NET Core Identity (cold-path EF store),
   player accounts, protected SvelteKit routes
@@ -65,30 +66,101 @@ this file's history ([Phases 1–3][full-roadmap],
   the Phase 2 rule-based bot strategy
   ([ADR-0007](adr/0007-turn-based.md)).
 
-Phases 5+ are indicative and will be detailed when reached.
-No phase is current: Phase 4 is closed, and Phase 5 gets its
-checklist when it starts.
+Phases 6+ are indicative and will be detailed when reached.
+
+## Phase 5 — Scale-out
+
+**Goal:** the game is online under a public address, costs next
+to nothing while nobody plays, and a battle does not care which
+replica it runs on or whether that replica survives.
+
+The order is on purpose: everything up to the trial run is
+proven locally first, and the trial run shows early whether the
+silos find each other in Azure.
+
+### Checklist
+
+**1. Several silos, locally**
+
+- [ ] Clustering over Table Storage when its connection string
+      is set, localhost otherwise, like grain state and
+      reminders
+- [ ] A battle that has only bots left survives a crash: today a
+      grain timer drives it, which dies with its silo, and
+      nothing wakes an unwatched one. A reminder as a safety net
+- [ ] Test with two silos on Azurite: one is killed in
+      mid-battle, the battle goes on from its last stored round
+
+**2. Backend image**
+
+- [ ] Multi-stage `Dockerfile` for the AppHost: runtime image
+      only, no root; the silo leaves the cluster cleanly when
+      the container is stopped
+- [ ] CI builds the image on every push, without publishing it
+
+**3. Trial run in Azure**
+
+- [ ] **Decision:** how the Azure resources are created (Bicep
+      files in the repo, or by hand), and the region
+- [ ] Two replicas find each other and share a battle; delete
+      the resources afterwards
+- [ ] Measure the cold start, and check that an open SignalR
+      connection keeps a replica alive
+
+**4. Backplane and migrations**
+
+- [ ] The relay of
+      [ADR-0014](adr/0014-orleans-backplane.md): a watcher on
+      one silo follows a battle on another, also after the
+      battle's silo crashed
+- [ ] SignalR connections stay on their replica
+- [ ] One migration bundle per module, in one image, built from
+      the same `Dockerfile`
+
+**5. Ready for the public**
+
+- [ ] Rate limit per IP address: about 10 new battles a minute,
+      more for reads and moves. Behind the ingress the caller's
+      address comes from the forwarded headers
+- [ ] At most about 50 open battles per arena: listing an arena
+      asks every one of them
+- [ ] Managed identities for Azure SQL and Table Storage; the
+      connection strings stay for local use
+- [ ] Database calls are retried while the paused database wakes
+- [ ] `/health/ready` is asked at startup only and `/health`
+      afterwards, or the checks keep the database awake
+- [ ] The frontend says that the server is waking up instead of
+      showing an error
+- [ ] A note at the nickname: names are not protected, do not
+      use a real one
+
+**6. Deployment**
+
+- [ ] Release workflow on a version tag, and a manual run for an
+      existing version ([ADR-0015](adr/0015-deployment.md))
+- [ ] Both Container Apps, the migration job, Azure SQL (free
+      offer, set to pause at its limit) and the storage account
+- [ ] Budget alert at €5 a month
+
+### Definition of done
+
+- Two silos run as one cluster. Killing one in mid-battle ends
+  neither the battle nor its live view, with or without a human
+  left in it; tests in CI prove it.
+- A version tag puts a new version online. A failed migration
+  leaves the old one running, tried once on purpose.
+- The game can be played under a public address, and the README
+  links to it.
+- No replica runs without visitors. The cold start is measured;
+  the target is under 30 seconds.
+- Limits, the replica cap and the budget alert are in place, and
+  neither the repository nor an image holds a password.
+- ADR-0014 and ADR-0015 are Accepted.
 
 ## Carried over
 
-Deferred by the finished phases and still open.
-
-**Phase 5 — Scale-out**
-
-- Cluster membership on Table Storage and several silos.
-  Clustering stays `UseLocalhostClustering()` until then.
-- A SignalR backplane
-  ([ADR-0002](adr/0002-orleans-cohosted.md)).
-- Azure resources (Storage account, Azure SQL) and the first
-  deployment. So far everything runs against the local
-  emulators.
-- A container image for the backend. Only the frontend has a
-  `Dockerfile`; the AppHost runs with `dotnet run` so far.
-- The migration bundle. Until then the host applies migrations
-  on startup, in Development only.
-- Deploying the frontend, a second Container App
-  ([ADR-0004](adr/0004-sveltekit-frontend.md)), with the
-  backend's first deployment.
+Deferred by the finished phases and still open. What Phase 5
+inherited is in its checklist above.
 
 **Phase 6 — Auth & accounts**
 

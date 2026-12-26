@@ -81,9 +81,16 @@ to multiple silos in Phase 5.
   code takes `IGrainFactory`, the narrower interface: it only
   hands out grain references, which is all a co-hosted caller
   needs. The decision itself is unchanged.
+- **2026-12-26:** the consequences expect at least two replicas
+  from Phase 5 on, which contradicts the scale-to-zero of the
+  context. [ADR-0015] settles it: scale to zero, two replicas at
+  most. [ADR-0014] describes the backplane. Co-hosting itself is
+  unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0003]: 0003-no-outbox.md
 [ADR-0005]: 0005-inter-module-services.md
 [ADR-0007]: 0007-turn-based.md
 [ADR-0011]: 0011-sql-server-required.md
+[ADR-0014]: 0014-orleans-backplane.md
+[ADR-0015]: 0015-deployment.md
