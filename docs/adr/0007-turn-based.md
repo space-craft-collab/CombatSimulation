@@ -57,6 +57,9 @@ The combat model is **turn-based**:
 - For bot-vs-bot fast battles, a Grain **Timer** drives the
   loop at sub-second cadence (no persistence required between
   ticks because the next tick re-enters the same grain).
+  - A timer dies with its silo. While only bots are left, the
+    battle's reminder therefore ticks once a minute and wakes
+    the battle again after a crash (Phase 5).
 
 ### Game modes
 

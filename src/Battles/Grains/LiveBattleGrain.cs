@@ -20,7 +20,8 @@ namespace Battles.Grains;
 /// human side still standing has submitted one action; bots then
 /// decide inline, so a human vs bot battle needs no timer. A reminder
 /// enforces the human turn deadline; a grain timer plays the rounds
-/// of a battle that has only bots left. Every resolved round leaves
+/// of a battle that has only bots left, and a reminder wakes such a
+/// battle again if its silo died. Every resolved round leaves
 /// as a <see cref="BattleEventDto"/> over SignalR once it is stored.
 /// A completed battle crosses to the cold store (ADR-0003): its
 /// snapshot goes to SQL, a decided result to the player stats, and
@@ -49,14 +50,17 @@ internal sealed class LiveBattleGrain(
     ILogger<LiveBattleGrain> logger)
     : Grain, ILiveBattleGrain, IRemindable
 {
-    // One reminder drives both deadlines: the join deadline while the
-    // battle waits for players, the turn deadline once it runs.
-    private const string DeadlineReminder = "deadline";
+    // One reminder for whatever the battle waits for: the join deadline
+    // while it is open, the turn deadline while a human is standing,
+    // and once only bots are left the wake-up call after a crash. The
+    // name is part of the stored reminders.
+    private const string BattleReminder = "deadline";
 
-    // Orleans' minimum reminder period. The deadline itself is the
-    // reminder's due time; the period only re-fires a tick that came
-    // in early and was ignored.
-    private static readonly TimeSpan DeadlineRetryPeriod = TimeSpan.FromMinutes(1);
+    // Orleans' minimum reminder period. A deadline is the reminder's
+    // due time; the period then only re-fires a tick that came in
+    // early and was ignored. For a battle with only bots left it is
+    // the longest the battle stands still after a crash.
+    private static readonly TimeSpan ReminderPeriod = TimeSpan.FromMinutes(1);
 
     private IGrainTimer? _botLoop;
 
@@ -161,22 +165,31 @@ internal sealed class LiveBattleGrain(
     /// the open battle is abandoned. While running, the round resolves
     /// with the actions that arrived, and humans that missed it lose
     /// their move; if no human acted at all, the visitors walked away
-    /// and the battle ends without a winner.
+    /// and the battle ends without a winner. A battle with only bots
+    /// left has no deadline: the tick only makes sure its loop runs.
     /// </summary>
     /// <param name="reminderName">The reminder that fired.</param>
     /// <param name="status">Tick details from the runtime.</param>
     /// <returns>A task that completes once the tick is handled.</returns>
     public async Task ReceiveReminder(string reminderName, TickStatus status)
     {
-        if (reminderName != DeadlineReminder)
+        if (reminderName != BattleReminder)
         {
+            return;
+        }
+
+        if (OnlyBotsPlay())
+        {
+            // If the tick woke the grain after a crash, its activation
+            // has already restarted the loop.
+            StartBotLoop();
             return;
         }
 
         if (Battle.Status is not (BattleStatus.WaitingForPlayers or BattleStatus.InProgress)
             || Battle.TurnDeadline is not { } deadline)
         {
-            await UnregisterDeadlineAsync();
+            await UnregisterReminderAsync();
             return;
         }
 
@@ -564,20 +577,27 @@ internal sealed class LiveBattleGrain(
 
     /// <summary>
     /// Arms what drives the next round: a deadline reminder while a
-    /// human side is standing, the bot loop once only bots are left,
-    /// and nothing after the battle completed.
+    /// human side is standing, the bot loop and its wake-up reminder
+    /// once only bots are left, and nothing after the battle completed.
     /// </summary>
     private async Task ScheduleNextRoundAsync()
     {
         if (Battle.Status != BattleStatus.InProgress)
         {
             StopBotLoop();
-            await CancelDeadlineAsync();
+            Battle.TurnDeadline = null;
+            await UnregisterReminderAsync();
         }
-        else if (HumanSidesStanding().Count == 0)
+        else if (OnlyBotsPlay())
         {
-            await CancelDeadlineAsync();
-            StartBotLoop();
+            // Once is enough: the reminder repeats by itself, and it is
+            // stored before the loop first runs.
+            if (_botLoop is null)
+            {
+                Battle.TurnDeadline = null;
+                await this.RegisterOrUpdateReminder(BattleReminder, ReminderPeriod, ReminderPeriod);
+                StartBotLoop();
+            }
         }
         else
         {
@@ -594,23 +614,12 @@ internal sealed class LiveBattleGrain(
     {
         var deadline = clock.GetUtcNow() + dueIn;
         Battle.TurnDeadline = deadline.AddTicks(-(deadline.Ticks % TimeSpan.TicksPerMillisecond));
-        await this.RegisterOrUpdateReminder(DeadlineReminder, dueIn, DeadlineRetryPeriod);
+        await this.RegisterOrUpdateReminder(BattleReminder, dueIn, ReminderPeriod);
     }
 
-    private async Task CancelDeadlineAsync()
+    private async Task UnregisterReminderAsync()
     {
-        if (Battle.TurnDeadline is null)
-        {
-            return;
-        }
-
-        Battle.TurnDeadline = null;
-        await UnregisterDeadlineAsync();
-    }
-
-    private async Task UnregisterDeadlineAsync()
-    {
-        if (await this.GetReminder(DeadlineReminder) is { } reminder)
+        if (await this.GetReminder(BattleReminder) is { } reminder)
         {
             await this.UnregisterReminder(reminder);
         }
@@ -627,11 +636,13 @@ internal sealed class LiveBattleGrain(
     // Re-arms the loop of a bot-only battle that is still running.
     private void ResumeBotLoop()
     {
-        if (Battle.Status == BattleStatus.InProgress && HumanSidesStanding().Count == 0)
+        if (OnlyBotsPlay())
         {
             StartBotLoop();
         }
     }
+
+    private bool OnlyBotsPlay() => Battle.Status == BattleStatus.InProgress && HumanSidesStanding().Count == 0;
 
     private void StopBotLoop()
     {

@@ -23,7 +23,6 @@
     <PackageVersion Include="Microsoft.Orleans.Sdk" Version="10.4.2" />
     <PackageVersion Include="Microsoft.Orleans.Runtime" Version="10.4.2" />
     <PackageVersion Include="Microsoft.Orleans.Reminders" Version="10.4.2" />
-    <!-- Not referenced yet: cluster membership, Phase 5. -->
     <PackageVersion Include="Microsoft.Orleans.Clustering.AzureStorage" Version="10.4.2" />
     <PackageVersion Include="Microsoft.Orleans.Persistence.AzureStorage" Version="10.4.2" />
     <PackageVersion Include="Microsoft.Orleans.Reminders.AzureStorage" Version="10.4.2" />

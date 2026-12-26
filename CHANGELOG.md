@@ -20,6 +20,29 @@ this file's history ([Phases 0–3][full-changelog],
 
 ### Phase 5 — Scale-out
 
+#### Added
+- Several hosts form one cluster: with a `TableStorage`
+  connection string the silos find each other through a table in
+  the same account, without one a single silo runs on localhost
+  as before. In Development the silo listens on the loopback
+  address only; a second host on the same machine needs its own
+  `Orleans:Endpoints:SiloPort`. The gateway port is closed on a
+  cluster, since no client connects from outside.
+- A battle with only bots left survives a crash of its silo: the
+  battle's reminder ticks once a minute and wakes it.
+- A test that kills one of two silos in mid-battle. The second
+  silo is a process of its own, because Orleans signs a silo off
+  from the cluster even when it is told to stop at once, which a
+  crash does not.
+
+#### Changed
+- The silo's service id is `orleans-monster-arena` on Table
+  Storage (was `dev`). It is part of every stored key, so battles
+  still running in a local Azurite are not found any more.
+- The Table Storage outage test pauses Azurite instead of
+  stopping it: a silo signs off in Table Storage when it shuts
+  down, and waited two minutes for a storage that was gone.
+
 #### Decided
 - [ADR-0014](docs/adr/0014-orleans-backplane.md) (Proposed):
   grain observers carry round deltas between silos.

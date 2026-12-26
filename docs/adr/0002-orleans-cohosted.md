@@ -48,10 +48,9 @@ to multiple silos in Phase 5.
     Phase 3 / 5 work). Grain state and reminders use the same
     account: grain state is key-value, so Table Storage fits
     without schema or migrations, and the hot path adds no
-    store beyond the one membership needs once Phase 5 runs
-    several silos (until then, clustering is localhost). Without a
-    connection string, both fall back to Orleans' in-memory
-    providers ([ADR-0011]). Keeping hot state out of the
+    store beyond the one membership needs. Without a
+    connection string, the silo runs alone on localhost and
+    keeps both in memory ([ADR-0011]). Keeping hot state out of the
     cold-path SQL database has a price: no transaction spans
     both stores ([ADR-0003]).
   - The `Battles` module is the only module that holds an

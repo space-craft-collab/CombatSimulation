@@ -18,7 +18,8 @@
     <PackageReference Include="Microsoft.Orleans.Server" />
     <!-- The turn-deadline reminder (ADR-0007); Server does not carry reminders. -->
     <PackageReference Include="Microsoft.Orleans.Reminders" />
-    <!-- Table Storage providers, chosen by configuration (Phase 3). -->
+    <!-- Table Storage providers, chosen by configuration (Phases 3 and 5). -->
+    <PackageReference Include="Microsoft.Orleans.Clustering.AzureStorage" />
     <PackageReference Include="Microsoft.Orleans.Persistence.AzureStorage" />
     <PackageReference Include="Microsoft.Orleans.Reminders.AzureStorage" />
   </ItemGroup>

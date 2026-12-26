@@ -23,11 +23,19 @@ public sealed class AzuriteFixture : IAsyncLifetime
     public async ValueTask InitializeAsync() => await _container.StartAsync();
 
     /// <summary>
-    /// Stops the container before the test ends, as an outage of
-    /// Table Storage.
+    /// Freezes the container, as an outage of Table Storage: requests
+    /// get no answer until <see cref="ResumeAsync"/>.
     /// </summary>
-    /// <returns>A task that completes once Azurite is down.</returns>
-    public Task StopAsync() => _container.StopAsync(TestContext.Current.CancellationToken);
+    /// <returns>A task that completes once Azurite stands still.</returns>
+    public Task PauseAsync() => _container.PauseAsync(TestContext.Current.CancellationToken);
+
+    /// <summary>
+    /// Ends the outage. A test does so before its host shuts down: the
+    /// silo signs off in Table Storage and would wait two minutes for
+    /// an answer.
+    /// </summary>
+    /// <returns>A task that completes once Azurite runs again.</returns>
+    public Task ResumeAsync() => _container.UnpauseAsync(CancellationToken.None);
 
     /// <summary>
     /// Stops and removes the container.

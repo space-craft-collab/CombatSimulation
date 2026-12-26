@@ -13,11 +13,11 @@ builder.Logging.AddArenaLogging();
 builder.Services.AddArenaTelemetry(builder.Environment);
 
 // The silo shares this process with the web host (ADR-0002).
-// Clustering stays on localhost until Phase 5; grain storage and
-// reminders follow the configuration (in-memory or Table Storage).
+// Clustering, grain storage and reminders follow the configuration:
+// Table Storage, or one silo that keeps everything in memory.
 builder.UseOrleans(silo =>
 {
-    silo.UseLocalhostClustering();
+    silo.AddArenaClustering(builder.Configuration, builder.Environment);
     silo.AddArenaStorage(builder.Configuration);
 });
 

@@ -82,13 +82,13 @@ silos find each other in Azure.
 
 **1. Several silos, locally**
 
-- [ ] Clustering over Table Storage when its connection string
+- [x] Clustering over Table Storage when its connection string
       is set, localhost otherwise, like grain state and
       reminders
-- [ ] A battle that has only bots left survives a crash: today a
-      grain timer drives it, which dies with its silo, and
-      nothing wakes an unwatched one. A reminder as a safety net
-- [ ] Test with two silos on Azurite: one is killed in
+- [x] A battle that has only bots left survives a crash: a grain
+      timer drives it, which dies with its silo. A reminder is
+      the safety net
+- [x] Test with two silos on Azurite: one is killed in
       mid-battle, the battle goes on from its last stored round
 
 **2. Backend image**
