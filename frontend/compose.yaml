@@ -36,7 +36,7 @@ services:
   # this image, so its version must equal the @playwright/test
   # version in package.json.
   e2e:
-    image: mcr.microsoft.com/playwright:v1.65.2-noble
+    image: mcr.microsoft.com/playwright:v1.66.0-noble
     profiles: [e2e]
     user: '${FRONTEND_UID:-1000}:${FRONTEND_GID:-1000}'
     network_mode: host
