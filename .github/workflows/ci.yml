@@ -84,8 +84,7 @@ jobs:
           fi
 
   # Testcontainers suites (Docker is preinstalled on the runner).
-  # Runs only after build-test passes. All four jobs of this
-  # file are required checks on main.
+  # Runs only after build-test passes.
   integration:
     needs: build-test
     runs-on: ubuntu-latest
@@ -152,6 +151,26 @@ jobs:
 
       - name: Build
         run: docker compose run --rm frontend npm run build
+
+  # The images a deployment runs (ADR-0015), built on every push so
+  # that a broken Dockerfile shows here and not at a release. Nothing
+  # is published. Building the frontend's image installs its packages,
+  # so this job waits for the malware check of the frontend job.
+  images:
+    needs: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the backend image
+        run: docker build --tag orleans-monster-arena .
+
+      - name: Check the backend image
+        run: scripts/check-image.sh orleans-monster-arena
+
+      - name: Build the frontend image
+        run: docker build --target runtime --tag orleans-monster-arena-frontend frontend
 
   # The Playwright tests (frontend/e2e) against the whole app, started
   # the way a developer starts it for a round in the browser

@@ -39,6 +39,13 @@ this file's history ([Phases 0–3][full-changelog],
   stood, and a battle whose hot state cannot be cleared counts
   once. Unit tests for the frontend's `LiveBattle`: missed
   rounds, reconnects, refused moves.
+- A container image for the backend (`Dockerfile`): runtime
+  only, no root, no shell. Stopped, the host ends by itself and
+  the silo signs off from the cluster; that needed no change to
+  the host. `scripts/check-image.sh` checks it.
+- CI builds the backend's image and the frontend's runtime image
+  on every push, without publishing them. Dependabot keeps the
+  .NET images up to date.
 
 #### Changed
 - The silo's service id is `orleans-monster-arena` on Table

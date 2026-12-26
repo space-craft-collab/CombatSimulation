@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies gets into the build: secrets,
+# local settings and build output cannot end up in an image.
+*
+!.editorconfig
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!src
+**/bin
+**/obj
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/appsettings.*.local.json

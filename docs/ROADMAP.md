@@ -95,10 +95,10 @@ ready for the public.
 
 **2. Backend image**
 
-- [ ] Multi-stage `Dockerfile` for the AppHost: runtime image
+- [x] Multi-stage `Dockerfile` for the AppHost: runtime image
       only, no root; the silo leaves the cluster cleanly when
       the container is stopped
-- [ ] CI builds this image and the frontend's runtime image on
+- [x] CI builds this image and the frontend's runtime image on
       every push, without publishing them; so far it builds only
       the frontend's development image
 

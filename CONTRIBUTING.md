@@ -79,6 +79,25 @@ The SDK version is pinned in `global.json`.
 The frontend has its own checks, all run in a
 container; see [Frontend](#frontend).
 
+## Container image
+
+The backend's image is built from the `Dockerfile` in the
+root. `check-image.sh` starts it next to an Azurite of its
+own and checks that it runs without root, answers, and
+signs its silo off from the cluster when it is stopped.
+CI does the same on every push.
+
+```bash
+docker build -t orleans-monster-arena .
+scripts/check-image.sh orleans-monster-arena
+```
+
+The runtime image has no shell, so `docker exec` cannot
+open one in it; look at `docker logs` instead. A new file
+in the root that the build needs has to be named in both
+the `Dockerfile` and `.dockerignore`, which lets nothing
+else through.
+
 ## Ground rules for code
 
 Everything is written down in

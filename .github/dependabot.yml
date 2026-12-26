@@ -101,6 +101,20 @@ updates:
           - "prettier*"
           - "globals"
 
+  # The .NET images of the backend's Dockerfile, SDK and runtime
+  # together.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    ignore:
+      # The major follows the TFM (net10.0), like the NuGet packages.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      dotnet:
+        patterns: ["dotnet/*"]
+
   # The Node image of frontend/Dockerfile. The Playwright image in
   # frontend/compose.yaml is bumped by hand, together with
   # @playwright/test.
