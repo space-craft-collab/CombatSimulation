@@ -137,8 +137,8 @@ See [`docs/adr/`](docs/adr/) for architecture decisions.
 | Frontend | SvelteKit + TypeScript |
 | OpenAPI client | Kiota |
 | Tests | xUnit v3 + Testcontainers; Vitest + Playwright |
-| Hosting | Azure Container Apps |
-| CI/CD | GitHub Actions |
+| CI | GitHub Actions |
+| Hosting | Azure Container Apps (planned, Phase 5) |
 
 ## Coding Standards
 

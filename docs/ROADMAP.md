@@ -82,6 +82,8 @@ Deferred by the finished phases and still open.
 - Azure resources (Storage account, Azure SQL) and the first
   deployment. So far everything runs against the local
   emulators.
+- A container image for the backend. Only the frontend has a
+  `Dockerfile`; the AppHost runs with `dotnet run` so far.
 - The migration bundle. Until then the host applies migrations
   on startup, in Development only.
 - Deploying the frontend, a second Container App

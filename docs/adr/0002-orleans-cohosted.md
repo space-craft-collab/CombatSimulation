@@ -25,7 +25,7 @@ SignalR → API → silo → back.
 ## Decision
 
 **Co-host the Orleans silo with the ASP.NET Core host** in a
-single process. Web endpoints obtain the local `IClusterClient`
+single process. Web endpoints obtain the local `IGrainFactory`
 through DI and call grains in-process. Cluster membership still
 uses Azure Table Storage so the deployment scales horizontally
 to multiple silos in Phase 5.
@@ -54,8 +54,8 @@ to multiple silos in Phase 5.
     providers ([ADR-0011]). Keeping hot state out of the
     cold-path SQL database has a price: no transaction spans
     both stores ([ADR-0003]).
-  - The `Battles` module is the only module that holds the
-    `IClusterClient`; other modules never see Orleans types
+  - The `Battles` module is the only module that holds an
+    `IGrainFactory`; other modules never see Orleans types
     directly ([ADR-0005]).
   - Grains push round deltas through the SignalR hub context
     of their own process ([ADR-0007]). Once several silos run
@@ -73,6 +73,14 @@ to multiple silos in Phase 5.
 
 - Orleans docs: "Hosting an Orleans application"
 - [ADR-0001]: Modular monolith
+
+## Corrections
+
+- **2026-12-26:** the text named `IClusterClient` as what the
+  endpoints and the `Battles` module use to reach a grain. The
+  code takes `IGrainFactory`, the narrower interface: it only
+  hands out grain references, which is all a co-hosted caller
+  needs. The decision itself is unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0003]: 0003-no-outbox.md

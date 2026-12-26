@@ -22,11 +22,12 @@ dependencies in, and the layering rots.
 Split the shared layer into **two** assemblies with a strict
 dependency direction:
 
-- **`Shared.Kernel`** — dependency-light primitives: `Result<T>`,
-  domain base types (`Entity`, `ValueObject`, `AggregateRoot`),
-  guard helpers, abstractions. **No EF Core / Orleans / Azure
-  references.** Referenced by the module project (its `Domain` and
-  `Features` folders) and the `AppHost`.
+- **`Shared.Kernel`** — the place for dependency-light
+  primitives such as a `Result<T>`, domain base types or guard
+  helpers, once several modules need one. Empty so far. **No EF
+  Core / Orleans / Azure references.** Referenced by the module
+  project (its `Domain` and `Features` folders) and the
+  `AppHost`.
 - **`Shared.Infrastructure`** — concrete cross-cutting infra:
   base `DbContext` conventions, common EF mappings, NLog +
   OpenTelemetry registration extensions. References EF Core,
@@ -41,9 +42,10 @@ are folders within it, and the direction between them is enforced
 by an architecture test rather than csproj edges:
 
 ```
-Domain (folder)         → Shared.Kernel
-Features (folder)       → Shared.Kernel, <consumed module>.Contracts
-Infrastructure (folder) → Shared.Kernel, Shared.Infrastructure
+Domain (folder)         → Shared.Kernel, own and consumed <module>.Contracts
+Features (folder)       → Shared.Kernel, own and consumed <module>.Contracts
+Infrastructure (folder) → Shared.Kernel, Shared.Infrastructure,
+                          own and consumed <module>.Contracts
 ```
 
 At the project level the module therefore references
@@ -107,6 +109,20 @@ they require. That Orleans reference deliberately stays out of
   lives in the `AppHost`, the composition root, so no module
   picks up Orleans through the shared layer ([ADR-0005]). The
   decision itself is unchanged.
+- **2026-12-26:** the layer table allowed a `.Contracts`
+  reference to `Features` only. `Domain` and `Infrastructure`
+  use them too: the combat rules take `Element` and
+  `AbilityEffect` from `Catalog.Contracts`, and the EF
+  configurations take the id length from `Players.Contracts`. A
+  copy of those types per module would only have to be kept in
+  step. The contracts carry no framework, which an architecture
+  test checks, so `Domain` stays free of infrastructure. The
+  decision itself, the split into two assemblies, is unchanged.
+- **2026-12-26:** `Shared.Kernel` was described by types it
+  never got (`Result<T>`, `Entity`, `ValueObject`,
+  `AggregateRoot`). It holds no code yet, because no primitive
+  is needed by several modules; the project stays as the place
+  for one. The decision itself is unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0005]: 0005-inter-module-services.md

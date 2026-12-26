@@ -173,7 +173,7 @@
         <div class="node n-host touches-orleans">
           <h3>AppHost <span class="pill orleans">Orleans</span></h3>
           <div class="purpose">Starts everything in one process: web API, SignalR and the Orleans silo.</div>
-          <div class="role">Composition root · <code>UseOrleans()</code> · holds <code>IClusterClient</code></div>
+          <div class="role">Composition root · <code>UseOrleans()</code> · maps every module's endpoints</div>
           <div class="refs">refs <b>every module project</b>, Shared.Infrastructure, Battles.Grains.Abstractions</div>
         </div>
       </div>
@@ -213,8 +213,8 @@
         </div>
         <div class="node n-battles">
           <h3>Battles.Contracts <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">The Orleans-free public surface of Battles; no module consumes it yet.</div>
-          <div class="role">Service interfaces + DTOs, no grain types</div>
+          <div class="purpose">Reserved for the Orleans-free public surface of Battles; no module needs one yet.</div>
+          <div class="role">Empty so far</div>
         </div>
         <div class="node n-orleans touches-orleans">
           <h3>Battles.Grains.Abstractions <span class="pill orleans">Orleans</span></h3>
@@ -235,8 +235,8 @@
       <div class="tier-row">
         <div class="node n-shared">
           <h3>Shared.Kernel <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">Common building blocks with no infrastructure attached.</div>
-          <div class="role">Dependency-light primitives, e.g. <code>Result&lt;T&gt;</code>, guards</div>
+          <div class="purpose">Reserved for common building blocks with no infrastructure attached.</div>
+          <div class="role">Empty so far; dependency-light primitives only</div>
         </div>
         <div class="node n-shared">
           <h3>Shared.Infrastructure <span class="pill clean">no Orleans</span></h3>
@@ -281,7 +281,7 @@
       <div>
         <div class="where" style="color:var(--battles)">Battles · Features/ endpoint</div>
         <h3>Client submits an action</h3>
-        <p>A feature-local Minimal API endpoint (mapped by the host) resolves <code>ILiveBattleGrain</code> via <code>IClusterClient</code> and calls it.</p>
+        <p>A feature-local Minimal API endpoint (mapped by the host) resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> and calls it.</p>
       </div>
     </div>
     <div class="flowstep" data-i="1">

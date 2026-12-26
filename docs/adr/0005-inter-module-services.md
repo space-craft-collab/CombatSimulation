@@ -152,6 +152,10 @@ module references it. See the diagram in
   `ILiveBattleGrain` is Guid-keyed; `IArenaGrain` and
   `IMonsterInstanceGrain` use string keys ([ADR-0007]). The
   decision itself is unchanged.
+- **2026-12-26:** added for clarity: `Battles.Contracts` holds
+  no code yet, since no module consumes anything from
+  `Battles`. The project stays as the place for that surface.
+  The decision itself is unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0002]: 0002-orleans-cohosted.md

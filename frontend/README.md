@@ -63,5 +63,5 @@ frontend's origin under `Cors:AllowedOrigins`.
 
 Adding or bumping a package follows the rules in
 [`CONTRIBUTING.md`](../CONTRIBUTING.md#frontend-dependencies-npm):
-exact versions, a week's cooldown, no install scripts, and a
+exact versions, a two-week cooldown, no install scripts, and a
 malware check of the lockfile before anything is installed.

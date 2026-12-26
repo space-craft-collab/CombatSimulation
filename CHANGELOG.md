@@ -18,6 +18,28 @@ this file's history ([Phases 0–3][full-changelog],
 
 ## [Unreleased]
 
+### Between phases — Maintenance, December 2026
+
+#### Changed
+- An npm release must be two weeks old before it is used, up
+  from one (`.npmrc`, Dependabot); a fix for a vulnerability
+  that affects the project may come in sooner.
+- Dependency updates, among them ASP.NET Core and EF Core
+  10.0.16, OpenTelemetry 1.22.0, Kiota 1.40.0, Node 24.24.0,
+  Playwright 1.66.0 and SQL Server 2022 CU28 GDR1.
+- `CLAUDE.md` names the language, test and stack rules.
+
+#### Fixed
+- Docs brought in line with the code: the layer table and the
+  empty `Shared.Kernel` in
+  [ADR-0008](docs/adr/0008-shared-layer-split.md), the empty
+  `Battles.Contracts` in
+  [ADR-0005](docs/adr/0005-inter-module-services.md),
+  `IGrainFactory` in
+  [ADR-0002](docs/adr/0002-orleans-cohosted.md), both diagrams,
+  the READMEs, and the backend's missing container image in the
+  roadmap.
+
 ### Between phases — The battle as a stage
 
 Carried over from Phase 4 and built on 2026-11-24, with no
