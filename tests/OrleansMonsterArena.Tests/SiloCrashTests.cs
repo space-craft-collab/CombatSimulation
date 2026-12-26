@@ -29,6 +29,8 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
 
     private static readonly TimeSpan BootLimit = TimeSpan.FromSeconds(30);
 
+    private static readonly TimeSpan PlacementLimit = TimeSpan.FromSeconds(15);
+
     // The survivor has to miss a few probes before it declares the
     // other silo dead.
     private static readonly TimeSpan FailoverLimit = TimeSpan.FromSeconds(60);
@@ -116,24 +118,37 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
         }
     }
 
-    // Starts a battle on the given silo and makes sure it runs there.
+    // Starts a battle that runs on the given silo. The hint is only a
+    // wish: a silo that has just joined is active before the others
+    // place grains on it, and until then they ignore the hint. A battle
+    // that ended up elsewhere is left alone and another one started.
     private static async Task<Guid> StartOnAsync(IGrainFactory grains, SiloAddress silo, params ParticipantSetup[] sides)
     {
-        var battleId = Guid.NewGuid();
-        var battle = grains.GetGrain<ILiveBattleGrain>(battleId);
-        RequestContext.Set(IPlacementDirector.PlacementHintKey, silo);
-        try
+        var management = grains.GetGrain<IManagementGrain>(0);
+        var giveUp = DateTimeOffset.UtcNow + PlacementLimit;
+        while (DateTimeOffset.UtcNow < giveUp)
         {
-            await battle.StartAsync(new BattleSetup(TestArenas.Volcano, [.. sides]));
-        }
-        finally
-        {
-            RequestContext.Clear();
+            var battleId = Guid.NewGuid();
+            var battle = grains.GetGrain<ILiveBattleGrain>(battleId);
+            RequestContext.Set(IPlacementDirector.PlacementHintKey, silo);
+            try
+            {
+                await battle.StartAsync(new BattleSetup(TestArenas.Volcano, [.. sides]));
+            }
+            finally
+            {
+                RequestContext.Clear();
+            }
+
+            if (silo.Equals(await management.GetActivationAddress(battle)))
+            {
+                return battleId;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200), Cancellation);
         }
 
-        Assert.Equal(silo, await grains.GetGrain<IManagementGrain>(0).GetActivationAddress(battle));
-
-        return battleId;
+        throw FailException.ForFailure($"No battle was placed on {silo} within {PlacementLimit}.");
     }
 
     // Polls until the condition holds. A failed request counts as "not

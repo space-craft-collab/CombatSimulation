@@ -34,6 +34,11 @@ this file's history ([Phases 0–3][full-changelog],
   silo is a process of its own, because Orleans signs a silo off
   from the cluster even when it is told to stop at once, which a
   crash does not.
+- Tests for a Table Storage that fails in mid-battle: a round
+  that could not be stored is played again from where the battle
+  stood, and a battle whose hot state cannot be cleared counts
+  once. Unit tests for the frontend's `LiveBattle`: missed
+  rounds, reconnects, refused moves.
 
 #### Changed
 - The silo's service id is `orleans-monster-arena` on Table
@@ -42,6 +47,10 @@ this file's history ([Phases 0–3][full-changelog],
 - The Table Storage outage test pauses Azurite instead of
   stopping it: a silo signs off in Table Storage when it shuts
   down, and waited two minutes for a storage that was gone.
+- The silo crash test starts another battle when one was not
+  placed on the silo that is to crash. It failed now and then,
+  since a silo that has just joined is active before the others
+  place grains on it.
 
 #### Decided
 - [ADR-0014](docs/adr/0014-orleans-backplane.md) (Proposed):
