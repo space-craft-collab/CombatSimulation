@@ -98,7 +98,9 @@ ready for the public.
 - [ ] Multi-stage `Dockerfile` for the AppHost: runtime image
       only, no root; the silo leaves the cluster cleanly when
       the container is stopped
-- [ ] CI builds the image on every push, without publishing it
+- [ ] CI builds this image and the frontend's runtime image on
+      every push, without publishing them; so far it builds only
+      the frontend's development image
 
 **3. Backplane and migrations**
 
@@ -146,11 +148,14 @@ ready for the public.
       frontend, by a secret kept in Azure
 - [ ] The frontend server keeps the Catalog in memory: it changes
       only with a new version
-- [ ] At most about 50 open battles per arena: listing an arena
-      asks every one of them
+- [ ] At most about 50 unfinished battles per arena, the running
+      ones included: listing an arena asks every one of them
 - [ ] Managed identities for Azure SQL and Table Storage; the
       connection strings stay for local use
-- [ ] Database calls are retried while the paused database wakes
+- [ ] Opening a database connection is retried while the paused
+      database wakes. Only that: a write is never repeated, so no
+      win counts twice
+      ([ADR-0003](adr/0003-no-outbox.md))
 - [ ] `/health/ready` is asked at startup only and `/health`
       afterwards, or the checks keep the database awake. The
       startup check allows for the minute a paused database needs,

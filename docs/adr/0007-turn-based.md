@@ -166,6 +166,10 @@ template, and many matches run on it at once.
   "references per-round consistency". It does not mention
   rounds; the claim is this ADR's own (see Consequences). The
   decision itself is unchanged.
+- **2026-12-26:** added that a reminder wakes a battle with only
+  bots left after a crash. The text named the timer alone, which
+  dies with its silo. The timer still drives the loop; the
+  decision itself is unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0002]: 0002-orleans-cohosted.md

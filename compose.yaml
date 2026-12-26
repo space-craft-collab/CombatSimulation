@@ -7,8 +7,9 @@
 #   dotnet run --project src/AppHost
 #
 # SQL Server is required: the Catalog and the other cold-path
-# stores live there. Without Azurite, grain state and reminders
-# fall back to memory.
+# stores live there. Azurite is needed only while the TableStorage
+# connection string is set; without that string a single silo keeps
+# grain state and reminders in memory.
 # Ports bind to localhost only.
 #
 # Both images are pinned to a version; the tests start the same
@@ -17,7 +18,8 @@
 name: orleans-monster-arena
 
 services:
-  # Hot path: Orleans grain state and reminders (Table Storage).
+  # Hot path: Orleans grain state, reminders and cluster membership
+  # (Table Storage).
   azurite:
     image: mcr.microsoft.com/azure-storage/azurite:3.38.0
     command: azurite-table --tableHost 0.0.0.0 --location /data

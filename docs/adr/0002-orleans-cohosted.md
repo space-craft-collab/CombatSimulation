@@ -85,6 +85,10 @@ to multiple silos in Phase 5.
   context. [ADR-0015] settles it: scale to zero, two replicas at
   most. [ADR-0014] describes the backplane. Co-hosting itself is
   unchanged.
+- **2026-12-26:** the consequences said that clustering is
+  localhost until Phase 5. It now follows the Table Storage
+  connection string, as grain state and reminders do. The
+  decision itself is unchanged.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0003]: 0003-no-outbox.md
