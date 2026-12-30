@@ -142,7 +142,7 @@ See [`docs/adr/`](docs/adr/) for architecture decisions.
 
 ## Coding Standards
 
-See [`CLAUDE.md`](CLAUDE.md).
+See [`AGENTS.md`](AGENTS.md).
 
 ## Artwork
 

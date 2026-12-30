@@ -133,6 +133,11 @@ since folders are not compiler-checked.
   checklist.** When a phase closes, delete its checklist and
   move the still-open deferred items to "Carried over".
 
+## Commits
+
+- Explain **why** a change was made, not which files changed
+  (git already shows the diff).
+
 ## Output Formatting
 
 See `mobile.md` — keep responses mobile-friendly.

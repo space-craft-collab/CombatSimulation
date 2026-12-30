@@ -101,7 +101,7 @@ else through.
 ## Ground rules for code
 
 Everything is written down in
-[`CLAUDE.md`](CLAUDE.md) — it is the coding
+[`AGENTS.md`](AGENTS.md) — it is the coding
 standard, not just an AI prompt. Highlights:
 
 - .NET 10, `LangVersion=latest`, nullable enabled

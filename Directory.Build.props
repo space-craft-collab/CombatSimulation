@@ -3,7 +3,7 @@
   <!--
     Solution-wide MSBuild defaults for Orleans Monster Arena.
     Applied automatically to every project under this directory.
-    See CLAUDE.md for the coding standards these settings enforce.
+    See AGENTS.md for the coding standards these settings enforce.
   -->
 
   <PropertyGroup>
@@ -48,7 +48,7 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
-  <!-- XML documentation: required for public surface (see CLAUDE.md). -->
+  <!-- XML documentation: required for public surface (see AGENTS.md). -->
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: missing XML comment on public type/member.
