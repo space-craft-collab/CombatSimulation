@@ -244,12 +244,14 @@
 	<title>Battle in {arenaName} · Orleans Monster Arena</title>
 </svelte:head>
 
-<!-- On a phone on its side the controls stand beside the stage, which
-     stays in view and no higher than the screen. -->
-<div class="flex flex-col gap-4 short:flex-row short:items-start">
+<!-- On a phone on its side and on desktop (lg+) the controls stand beside
+     the stage, which stays in view and no higher than the screen. -->
+<div
+	class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-center lg:gap-6 short:flex-row short:items-start"
+>
 	<!-- The title rides on the stage: below it, a phone has no room to spare. -->
 	<div
-		class="short:sticky short:top-2 short:max-w-[calc((100dvh-1rem)*16/9)] short:min-w-0 short:flex-[2_1_0]"
+		class="min-w-0 lg:sticky lg:top-6 lg:max-w-[calc((100dvh-6rem)*16/9)] lg:flex-1 short:sticky short:top-2 short:max-w-[calc((100dvh-1rem)*16/9)] short:flex-[2_1_0]"
 	>
 		<BattleStage
 			arenaId={battle.arenaId}
@@ -295,7 +297,9 @@
 		</BattleStage>
 	</div>
 
-	<div class="flex flex-col gap-4 short:min-w-60 short:flex-[1_1_0]">
+	<div
+		class="flex flex-col gap-4 lg:w-[22rem] lg:shrink-0 xl:w-[24rem] 2xl:w-[25rem] short:min-w-60 short:flex-[1_1_0]"
+	>
 		{#if live.feed === 'offline' && (inProgress || waiting)}
 			<p class="rounded border border-amber-500 p-3 text-sm text-amber-300" role="status">
 				The live connection is down. Reload the page to catch up.
@@ -407,8 +411,11 @@
 				/>
 			</section>
 
-			<!-- Stays in reach while the log below grows. -->
-			<section class="sticky bottom-0 flex flex-col gap-2 bg-slate-950/95 py-3">
+			<!-- Stays in reach while the log below grows on narrow screens;
+			     on desktop the log scrolls in its own pane below. -->
+			<section
+				class="sticky bottom-0 flex flex-col gap-2 bg-slate-950/95 py-3 lg:static lg:bg-transparent lg:py-0"
+			>
 				{#if hint}
 					<p
 						class={[
@@ -421,7 +428,7 @@
 					</p>
 				{/if}
 				<button
-					class="rounded-lg bg-amber-500 px-4 py-3 text-lg leading-snug font-semibold text-slate-950 disabled:opacity-40"
+					class="rounded-lg bg-amber-500 px-4 py-3 text-lg leading-snug font-semibold text-slate-950 disabled:opacity-40 lg:text-base xl:text-lg"
 					type="button"
 					disabled={live.submitting}
 					onclick={submit}
@@ -445,7 +452,7 @@
 		{:else if live.moved}
 			<!-- Against a human, the round waits for the other side's move. -->
 			<section
-				class="sticky bottom-0 flex flex-col gap-1 bg-slate-950/95 py-3 text-center"
+				class="sticky bottom-0 flex flex-col gap-1 bg-slate-950/95 py-3 text-center lg:static lg:rounded-lg lg:border lg:border-slate-800 lg:bg-slate-900 lg:p-4"
 				role="status"
 				data-testid="waiting-for-move"
 			>
@@ -473,7 +480,13 @@
 						{live.rounds.length === 1 ? 'round' : 'rounds'}
 					</span>
 				</summary>
-				<ol class="flex flex-col gap-2 text-sm" data-testid="battle-log">
+				<ol
+					class={[
+						'flex flex-col gap-2 text-sm',
+						inProgress && 'lg:max-h-[max(12rem,calc(100dvh-30rem))] lg:overflow-y-auto lg:pr-1'
+					]}
+					data-testid="battle-log"
+				>
 					{#each live.rounds.toReversed() as played (played.round)}
 						<li class="rounded border border-slate-800 p-2">
 							<span class="font-medium text-slate-300">Round {played.round}</span>

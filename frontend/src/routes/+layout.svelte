@@ -10,11 +10,22 @@
 
 	let { children }: LayoutProps = $props();
 
-	// A battle's stage grows with a large screen; every other page keeps
-	// the narrow column, where its text reads best. On a phone on its
-	// side, the battle takes the whole screen, without the header.
-	const battle = $derived(page.route.id === '/battles/[battleId]');
-	const width = $derived(battle ? 'max-w-5xl' : 'max-w-3xl');
+	// Each screen scales to what fits its desktop layout: battles get a
+	// wide cockpit, arenas fit a team sidebar, and lighter pages stay
+	// comfortably framed. On a phone on its side, the battle takes the
+	// whole screen, without the header.
+	const routeId = $derived(page.route.id);
+	const battle = $derived(routeId === '/battles/[battleId]');
+	const width = $derived.by(() => {
+		switch (routeId) {
+			case '/battles/[battleId]':
+				return 'max-w-7xl 2xl:max-w-[88rem]';
+			case '/arenas/[arenaId]':
+				return 'max-w-6xl';
+			default:
+				return 'max-w-5xl';
+		}
+	});
 
 	// The nickname lives in the browser only; the server renders
 	// every page for a visitor it does not know.
@@ -27,7 +38,7 @@
 
 <div class="min-h-screen bg-slate-950 text-slate-100">
 	<header class={['border-b border-slate-800', battle && 'short:hidden']}>
-		<div class={['mx-auto flex items-center justify-between gap-4 px-4 py-3', width]}>
+		<div class={['mx-auto flex items-center justify-between gap-4 px-4 py-3 lg:px-6', width]}>
 			<a class="shrink-0 text-base font-bold sm:text-lg" href={resolve('/')}>
 				Orleans Monster Arena
 			</a>
@@ -53,7 +64,7 @@
 		</div>
 	</header>
 
-	<main class={['mx-auto px-4 py-6', width, battle && 'short:py-2']}>
+	<main class={['mx-auto px-4 py-6 lg:px-6', width, battle && 'short:py-2']}>
 		{@render children()}
 	</main>
 </div>

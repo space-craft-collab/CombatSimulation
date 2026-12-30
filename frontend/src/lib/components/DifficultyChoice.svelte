@@ -12,7 +12,7 @@
 
 <!-- Two options, tapped like buttons; radios underneath, so the
      arrow keys and screen readers treat them as one choice. -->
-<fieldset class="flex items-center gap-3">
+<fieldset class="flex flex-wrap items-center gap-x-3 gap-y-1">
 	<legend class="sr-only">Difficulty</legend>
 	<div class="flex shrink-0 rounded-lg border border-slate-700 p-0.5">
 		{#each DIFFICULTIES as option (option)}

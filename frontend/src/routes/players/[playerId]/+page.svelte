@@ -34,7 +34,9 @@
 </svelte:head>
 
 {#snippet stat(label: string, value: string | number, testId: string)}
-	<div class="rounded-lg border border-slate-800 bg-slate-900 p-3">
+	<div
+		class="rounded-lg border border-slate-800 bg-slate-900 p-3 lg:flex lg:items-baseline lg:justify-between lg:px-4 lg:py-3.5"
+	>
 		<dt class="text-sm text-slate-400">{label}</dt>
 		<dd class="text-2xl font-bold tabular-nums" data-testid={testId}>{value}</dd>
 	</div>
@@ -42,7 +44,9 @@
 
 <div class="flex flex-col gap-6">
 	<section>
-		<h1 class="text-2xl font-bold break-words" data-testid="player-name">{data.playerId}</h1>
+		<h1 class="text-2xl font-bold break-words sm:text-3xl" data-testid="player-name">
+			{data.playerId}
+		</h1>
 		<p class="mt-1 text-slate-400">
 			{own ? 'Your record and your last battles.' : 'Record and last battles.'}
 		</p>
@@ -60,7 +64,7 @@
 
 	{#if empty}
 		<section
-			class="rounded-lg border border-slate-700 bg-slate-900 p-4 text-center"
+			class="max-w-xl rounded-lg border border-slate-700 bg-slate-900 p-4 text-center sm:p-6"
 			data-testid="empty-dashboard"
 		>
 			<h2 class="text-xl font-bold">No battles yet</h2>
@@ -79,67 +83,74 @@
 			</p>
 		</section>
 	{:else}
-		<section aria-labelledby="record-heading">
-			<h2 id="record-heading" class="mb-2 text-lg font-semibold">Record</h2>
-			{#if summary.decided > 0}
-				<dl class="grid grid-cols-3 gap-2 text-center" data-testid="record">
-					{@render stat('Wins', data.record.wins, 'wins')}
-					{@render stat('Losses', data.record.losses, 'losses')}
-					{@render stat('Win rate', `${summary.winRate}%`, 'win-rate')}
-				</dl>
-			{:else}
-				<p
-					class="rounded-lg border border-slate-800 p-3 text-sm text-slate-400"
-					data-testid="no-record"
-				>
-					No battle decided yet. Abandoned battles and battles nobody joined count for nobody.
-				</p>
-			{/if}
-		</section>
-
-		<section aria-labelledby="history-heading">
-			<h2 id="history-heading" class="mb-2 text-lg font-semibold">
-				{lines.length >= HISTORY_LIMIT ? `Last ${HISTORY_LIMIT} battles` : 'Last battles'}
-			</h2>
-			<ol class="flex flex-col gap-2" data-testid="history">
-				{#each lines as line (line.battleId)}
-					<li>
-						<!-- A finished battle's page loads it from the cold store. -->
-						<a
-							class="flex flex-col gap-1 rounded-lg border border-slate-800 bg-slate-900 p-3 hover:border-amber-300"
-							href={resolve('/battles/[battleId]', { battleId: line.battleId })}
-							data-testid="history-entry"
-						>
-							<span class="flex min-w-0 items-baseline gap-2">
-								<span
-									class={[
-										'shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold',
-										BADGES[line.ending]
-									]}
-									data-testid="history-result"
-								>
-									{line.result}
-								</span>
-								{#if line.opponent}
-									<span class="truncate font-medium" data-testid="history-opponent">
-										{line.opponent}
-									</span>
-								{/if}
-								<time class="ml-auto shrink-0 text-xs text-slate-400" datetime={line.completedAt}>
-									{whenOf(line.completedAt, hydrated ? undefined : 'UTC')}
-								</time>
-							</span>
-							<span class="text-sm text-slate-400">
-								<span data-testid="history-arena">{line.arenaName}</span>
-								<span aria-hidden="true">·</span>
-								<span data-testid="history-detail">{line.detail}</span>
-							</span>
-						</a>
-					</li>
+		<div
+			class="flex flex-col gap-6 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start lg:gap-8"
+		>
+			<section class="lg:sticky lg:top-6" aria-labelledby="record-heading">
+				<h2 id="record-heading" class="mb-2 text-lg font-semibold">Record</h2>
+				{#if summary.decided > 0}
+					<dl
+						class="grid grid-cols-3 gap-2 text-center lg:grid-cols-1 lg:gap-3 lg:text-left"
+						data-testid="record"
+					>
+						{@render stat('Wins', data.record.wins, 'wins')}
+						{@render stat('Losses', data.record.losses, 'losses')}
+						{@render stat('Win rate', `${summary.winRate}%`, 'win-rate')}
+					</dl>
 				{:else}
-					<li class="text-sm text-slate-400">No finished battle is listed.</li>
-				{/each}
-			</ol>
-		</section>
+					<p
+						class="rounded-lg border border-slate-800 p-3 text-sm text-slate-400"
+						data-testid="no-record"
+					>
+						No battle decided yet. Abandoned battles and battles nobody joined count for nobody.
+					</p>
+				{/if}
+			</section>
+
+			<section class="min-w-0" aria-labelledby="history-heading">
+				<h2 id="history-heading" class="mb-2 text-lg font-semibold">
+					{lines.length >= HISTORY_LIMIT ? `Last ${HISTORY_LIMIT} battles` : 'Last battles'}
+				</h2>
+				<ol class="flex flex-col gap-2" data-testid="history">
+					{#each lines as line (line.battleId)}
+						<li>
+							<!-- A finished battle's page loads it from the cold store. -->
+							<a
+								class="flex flex-col gap-1 rounded-lg border border-slate-800 bg-slate-900 p-3 hover:border-amber-300"
+								href={resolve('/battles/[battleId]', { battleId: line.battleId })}
+								data-testid="history-entry"
+							>
+								<span class="flex min-w-0 items-baseline gap-2">
+									<span
+										class={[
+											'shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold',
+											BADGES[line.ending]
+										]}
+										data-testid="history-result"
+									>
+										{line.result}
+									</span>
+									{#if line.opponent}
+										<span class="truncate font-medium" data-testid="history-opponent">
+											{line.opponent}
+										</span>
+									{/if}
+									<time class="ml-auto shrink-0 text-xs text-slate-400" datetime={line.completedAt}>
+										{whenOf(line.completedAt, hydrated ? undefined : 'UTC')}
+									</time>
+								</span>
+								<span class="text-sm text-slate-400">
+									<span data-testid="history-arena">{line.arenaName}</span>
+									<span aria-hidden="true">·</span>
+									<span data-testid="history-detail">{line.detail}</span>
+								</span>
+							</a>
+						</li>
+					{:else}
+						<li class="text-sm text-slate-400">No finished battle is listed.</li>
+					{/each}
+				</ol>
+			</section>
+		</div>
 	{/if}
 </div>

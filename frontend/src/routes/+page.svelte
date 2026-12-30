@@ -15,16 +15,19 @@
 </svelte:head>
 
 <div class="flex flex-col gap-8">
-	<section>
-		<h1 class="text-2xl font-bold">Pick a team, fight the bot</h1>
-		<p class="mt-2 text-slate-300">
+	<section class="max-w-2xl">
+		<h1 class="text-2xl font-bold sm:text-3xl">Pick a team, fight the bot</h1>
+		<p class="mt-2 text-slate-300 sm:text-lg">
 			A turn-based monster battle. Every battle runs as an Orleans grain on the server; each round
 			reaches this page live.
 		</p>
 	</section>
 
 	{#if player.loaded && (!player.nickname || renaming)}
-		<section class="rounded-lg border border-slate-700 bg-slate-900 p-4" data-testid="nickname">
+		<section
+			class="max-w-xl rounded-lg border border-slate-700 bg-slate-900 p-4 sm:p-5"
+			data-testid="nickname"
+		>
 			<h2 class="mb-3 text-lg font-semibold">
 				{player.nickname ? 'Change your nickname' : 'First, choose a nickname'}
 			</h2>
@@ -39,11 +42,11 @@
 
 	<section>
 		<h2 class="mb-3 text-lg font-semibold">Choose an arena</h2>
-		<ul class="grid gap-3 sm:grid-cols-3">
+		<ul class="grid gap-3 sm:grid-cols-3 lg:gap-5">
 			{#each data.arenas as arena (arena.id)}
 				<li>
 					<a
-						class="group relative isolate flex aspect-16/7 items-end overflow-hidden rounded-lg border border-slate-700 bg-slate-900 p-4 text-lg font-semibold text-shadow-md hover:border-amber-300 sm:aspect-4/3"
+						class="group relative isolate flex aspect-16/7 items-end overflow-hidden rounded-lg border border-slate-700 bg-slate-900 p-4 text-lg font-semibold text-shadow-md hover:border-amber-300 sm:aspect-4/3 lg:p-5 lg:text-xl"
 						href={resolve('/arenas/[arenaId]', { arenaId: arena.id })}
 						data-testid="arena"
 					>

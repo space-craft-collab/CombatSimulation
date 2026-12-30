@@ -87,6 +87,60 @@ test.describe('on a phone on its side', () => {
 	});
 });
 
+test.describe('on a desktop monitor', () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+
+	test('the arena places the team dock beside the monsters, and the battle shows controls and log beside the stage', async ({
+		page
+	}) => {
+		const nickname = `e2e-desktop-${Date.now()}`;
+		await page
+			.context()
+			.addInitScript((name) => localStorage.setItem('arena.nickname', name), nickname);
+
+		await page.goto('/arenas/volcano', { waitUntil: 'networkidle' });
+		const speciesList = page.getByTestId('species-ember-fox');
+		const dock = page.getByTestId('team-dock');
+		await expect(dock).toBeVisible();
+
+		const speciesRight = await speciesList.evaluate(
+			(element) => element.getBoundingClientRect().right
+		);
+		const dockLeft = await dock.evaluate((element) => element.getBoundingClientRect().left);
+		expect(speciesRight).toBeLessThanOrEqual(dockLeft);
+
+		for (const speciesId of ['ember-fox', 'lava-crab', 'frost-owl']) {
+			await page.getByTestId(`species-${speciesId}`).getByRole('button', { name: /Add/ }).click();
+		}
+		await page.getByRole('button', { name: 'Fight the bot' }).click();
+		await expect(page).toHaveURL(/\/battles\/[0-9a-f-]{36}$/);
+
+		const stage = page.getByTestId('stage');
+		const abilities = page.getByRole('list', { name: 'Abilities' });
+		const strike = page.getByTestId('strike');
+		await expect(strike).toBeVisible();
+
+		// Header stays visible; stage, abilities and strike fit at once.
+		await expect(page.getByRole('banner')).toBeVisible();
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+		await expect(stage).toBeInViewport({ ratio: 1 });
+		await expect(abilities).toBeInViewport({ ratio: 1 });
+		await expect(strike).toBeInViewport({ ratio: 1 });
+
+		const stageRight = await stage.evaluate((element) => element.getBoundingClientRect().right);
+		const strikeLeft = await strike.evaluate((element) => element.getBoundingClientRect().left);
+		expect(stageRight).toBeLessThanOrEqual(strikeLeft);
+
+		// On desktop the battle log opens right beside the stage.
+		await strike.click();
+		await expect(page.getByTestId('round')).toHaveText('Round 2');
+		const log = page.getByTestId('battle-log');
+		await expect(log).toBeVisible();
+		const logLeft = await log.evaluate((element) => element.getBoundingClientRect().left);
+		expect(stageRight).toBeLessThanOrEqual(logLeft);
+	});
+});
+
 test('a round played out on the stage ends where the battle stands', async ({ page }) => {
 	await fightTheBot(page);
 

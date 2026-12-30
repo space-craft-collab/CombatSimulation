@@ -41,12 +41,17 @@
 	const slots = $derived(Array.from({ length: MAX_TEAM_SIZE }, (_, slot) => team[slot]));
 </script>
 
-<!-- Stays in reach while the list of monsters scrolls. -->
+<!-- Stays in reach while the list of monsters scrolls: a bottom bar on
+     narrow screens, a normal card on a phone on its side so it does not
+     cover half the height, and a sticky sidebar card on desktop. -->
 <section
-	class="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-slate-800 bg-slate-950 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+	class="sticky bottom-0 -mx-4 flex flex-col gap-2 border-t border-slate-800 bg-slate-950 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:sticky lg:top-6 lg:bottom-auto lg:mx-0 lg:gap-4 lg:rounded-lg lg:border lg:border-slate-700 lg:bg-slate-900 lg:p-4 short:static short:mx-0 short:rounded-lg short:border short:border-slate-700 short:bg-slate-900 short:p-3"
 	aria-labelledby="team-heading"
+	data-testid="team-dock"
 >
-	<h2 id="team-heading" class="sr-only">Your team, {team.length} of {MAX_TEAM_SIZE}</h2>
+	<h2 id="team-heading" class="sr-only lg:not-sr-only lg:text-lg lg:font-semibold">
+		Your team, {team.length} of {MAX_TEAM_SIZE}
+	</h2>
 
 	{#if team.length === 0}
 		<p class="text-sm text-slate-400">Tap a monster to add it to your team.</p>
@@ -56,14 +61,14 @@
 
 	<DifficultyChoice bind:value={difficulty} disabled={pending !== null} />
 
-	<div class="flex items-center gap-3">
-		<ol class="flex gap-2">
+	<div class="flex items-center gap-3 lg:flex-col lg:items-stretch">
+		<ol class="flex gap-2 lg:grid lg:grid-cols-3 lg:gap-2.5">
 			{#each slots as species, slot (slot)}
 				<li>
 					{#if species}
 						<button
 							class={[
-								'relative grid h-12 w-12 cursor-pointer place-items-center rounded-lg border hover:border-red-400',
+								'relative grid h-12 w-12 cursor-pointer place-items-center rounded-lg border hover:border-red-400 lg:h-16 lg:w-full',
 								ELEMENT_STYLES[species.element].tile
 							]}
 							type="button"
@@ -71,7 +76,7 @@
 							onclick={() => onremove(slot)}
 							data-testid="team-member"
 						>
-							<MonsterSprite speciesId={species.id} class="h-10 w-10" />
+							<MonsterSprite speciesId={species.id} class="h-10 w-10 lg:h-12 lg:w-12" />
 							<span
 								class="absolute -top-1.5 -right-1.5 grid h-4 w-4 place-items-center rounded-full bg-slate-600 text-[10px] leading-none text-slate-100"
 								aria-hidden="true"
@@ -82,7 +87,7 @@
 						</button>
 					{:else}
 						<span
-							class="grid h-12 w-12 place-items-center rounded-lg border border-dashed border-slate-700 text-slate-600"
+							class="grid h-12 w-12 place-items-center rounded-lg border border-dashed border-slate-700 text-slate-600 lg:h-16 lg:w-full"
 						>
 							<span aria-hidden="true">+</span>
 							<span class="sr-only">Empty slot</span>
@@ -93,7 +98,7 @@
 		</ol>
 
 		<button
-			class="min-w-0 flex-1 rounded-lg bg-amber-500 px-4 py-3 text-lg font-semibold text-slate-950 enabled:cursor-pointer disabled:opacity-40"
+			class="min-w-0 flex-1 rounded-lg bg-amber-500 px-4 py-3 text-lg font-semibold text-slate-950 enabled:cursor-pointer disabled:opacity-40 lg:flex-none"
 			type="button"
 			disabled={!ready || pending !== null}
 			onclick={onstart}
@@ -103,7 +108,9 @@
 	</div>
 
 	<!-- The second mode, quieter than the first (ADR-0007). -->
-	<div class="flex items-center justify-between gap-3">
+	<div
+		class="flex items-center justify-between gap-3 lg:flex-col lg:items-stretch lg:gap-2 lg:border-t lg:border-slate-800 lg:pt-3"
+	>
 		<p class="text-xs text-slate-400">Or let another player join you.</p>
 		<button
 			class="min-h-10 shrink-0 rounded-lg border border-slate-600 px-3 text-sm font-medium text-slate-200 enabled:cursor-pointer enabled:hover:border-amber-300 disabled:opacity-40"
