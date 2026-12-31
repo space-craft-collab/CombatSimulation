@@ -36,6 +36,10 @@ replicas; the two exclude each other.
 - A manual run deploys a version that already exists, which is
   also the way back to an older one.
 - Images live in the **GitHub Container Registry**.
+- Rolling updates briefly run the old and new replicas in the
+  same Orleans cluster. Grain interfaces and observer messages
+  must stay backwards-compatible across adjacent releases: add
+  new members first, remove old ones in a later release.
 
 **Database**
 
@@ -51,7 +55,10 @@ replicas; the two exclude each other.
 - GitHub signs in to Azure with a short-lived token (OpenID
   Connect); it never reaches the database.
 - The apps and the job use **managed identities** for Azure SQL
-  and Table Storage. Only the job may change the schema.
+  and Table Storage. The migration job is the database's
+  Microsoft Entra administrator (only it may change the schema)
+  and creates the SQL user for the host's managed identity with
+  read and write rights only (`db_datareader`, `db_datawriter`).
 
 ## Consequences
 
@@ -68,6 +75,8 @@ replicas; the two exclude each other.
   - No replica, no reminders: an abandoned battle ends only once
     somebody wakes the app.
   - Going back to an older version does not take the schema back.
+  - Breaking changes to grain interfaces or observer messages
+    take two releases, just like removing a database column.
 - **Neutral / follow-ups:**
   - If the cold start is too slow, one replica can stay up, for
     roughly €12 to €43 a month (December 2026).[^replica-price]

@@ -69,4 +69,13 @@ backend).
 - [ADR-0001]: Modular monolith — explains why we only pick one
   logging stack for the whole process.
 
+## Corrections
+
+- **2026-12-31:** the context and consequences state that
+  `nlog.config` can be edited in deployment without a rebuild or
+  redeploy. Since Phase 5 packages the host in an immutable
+  chiseled container image (`Dockerfile`), changing `nlog.config`
+  requires a new image build unless an external file is mounted
+  over it. The decision itself is unchanged.
+
 [ADR-0001]: 0001-modular-monolith.md

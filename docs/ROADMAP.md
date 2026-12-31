@@ -99,8 +99,7 @@ ready for the public.
       only, no root; the silo leaves the cluster cleanly when
       the container is stopped
 - [x] CI builds this image and the frontend's runtime image on
-      every push, without publishing them; so far it builds only
-      the frontend's development image
+      every push, without publishing them
 
 **3. Backplane and migrations**
 
@@ -110,8 +109,11 @@ ready for the public.
       battle's silo crashed
 - [ ] The relay also delivers the end of a battle its grain has
       already handed over: the final state comes from SQL
-- [ ] The frontend repeats a failed `Watch` until the battle
-      answers again, instead of staying offline
+- [ ] SignalR reconnects for up to 2 minutes (instead of giving
+      up after ~42 s[^signalr-reconnect]) while showing an
+      offline status, then stops with a reload hint; the
+      frontend repeats a failed `Watch` until the battle answers
+      again
 - [ ] The frontend works with an API address that has a path
       (`/api`), as behind the shared address in Azure
 - [ ] One migration bundle per module, in one image, built from
@@ -124,6 +126,9 @@ ready for the public.
 - [ ] A workflow started by hand builds the images and pushes them
       to the GitHub Container Registry; a push to `main` still
       publishes nothing
+- [ ] Make the GHCR packages public once after the first push
+      (irreversible on GitHub), so Container Apps can pull them
+      without credentials
 - [ ] The migration image brings the empty database up to date
 - [ ] Two replicas find each other and share a battle; delete
       the resources afterwards
@@ -152,7 +157,11 @@ ready for the public.
 - [ ] At most about 50 unfinished battles per arena, the running
       ones included: listing an arena asks every one of them
 - [ ] Managed identities for Azure SQL and Table Storage; the
-      connection strings stay for local use
+      migration job runs as the database's Microsoft Entra
+      administrator and creates the SQL user for the host's
+      identity with read and write rights only
+      ([ADR-0015](adr/0015-deployment.md)). The connection
+      strings stay for local use
 - [ ] Opening a database connection is retried while the paused
       database wakes. Only that: a write is never repeated, so no
       win counts twice
@@ -183,6 +192,12 @@ ready for the public.
 - [ ] Budget alert at €5 a month, and an Azure alert on the SQL
       database's "Free amount remaining" so unexpected traffic is
       caught before the database pauses
+- [ ] Measure the cold start again on the final deployment (until
+      the page shows and until a battle can start, with the
+      paused database) to verify the definition of done
+- [ ] Update `SECURITY.md` once the first public release is live
+      (it currently states the app is not hosted and only `main`
+      is supported)
 
 ### Definition of done
 
@@ -235,6 +250,12 @@ inherited is in its checklist above.
 [roadmap-4.5]: https://github.com/space-craft-collab/CombatSimulation/blob/9cb41b8d7615ea00348d290a291b887d9ad4d0ee/docs/ROADMAP.md
 [roadmap-4]: https://github.com/space-craft-collab/CombatSimulation/blob/419df4f54797e449d592fd1b94c7803d41d7f904/docs/ROADMAP.md
 
+[^signalr-reconnect]: Checked 2026-12-31, code:
+    `frontend/src/lib/arena/battle-hub.ts` calls
+    `withAutomaticReconnect()` with no arguments. In
+    `@microsoft/signalr` 10.0.11 the default delays are 0, 2, 10
+    and 30 seconds before the connection closes, and no `onclose`
+    handler is registered.
 [^arena-poll]: Checked 2026-12-31, code:
     `frontend/src/lib/arena/lobby.ts`, `LOBBY_REFRESH_MS` is 4,000 ms
     and `LOBBY_POLL_LIMIT_MS` is 5 minutes, only while the page is

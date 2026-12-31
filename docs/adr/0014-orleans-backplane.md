@@ -70,9 +70,11 @@ the connections it holds itself.
   - After a crash a watcher may wait up to one renewal interval
     for the next round.
   - A client that reconnects right after a crash may find its
-    battle unreachable for some seconds. SignalR restores the
-    connection only, so the frontend has to repeat a failed
-    `Watch`.
+    battle unreachable for some seconds. SignalR's default
+    reconnect gives up after ~42 seconds and restores the
+    connection only, so the frontend extends reconnect attempts
+    to 2 minutes (matching the cold-start budget), shows an
+    offline status meanwhile, and repeats a failed `Watch`.
 - **Neutral / follow-ups:**
   - Whether session affinity also holds behind the routing by path
     is not documented;[^affinity-paths] the trial run in Azure checks it. If it
