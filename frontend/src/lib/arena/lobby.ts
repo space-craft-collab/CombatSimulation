@@ -7,6 +7,12 @@ import type { BattleStatus } from './battle.ts';
 /** How often the team picker reads the arena's open battles again; the API has no push for them. */
 export const LOBBY_REFRESH_MS = 4000;
 
+/**
+ * How long the team picker keeps polling before it pauses, so an
+ * idle tab keeps neither the host nor the paused database awake.
+ */
+export const LOBBY_POLL_LIMIT_MS = 5 * 60 * 1000;
+
 /** The query parameter a waiting battle's page hands its id to the picker in. */
 export const JOIN_PARAM = 'join';
 

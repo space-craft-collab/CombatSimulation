@@ -36,7 +36,7 @@ the connections it holds itself.
 - **Subscriptions live in memory and expire.** They are not part
   of the battle's stored state. The relay renews them on an
   interval, which also restores them after the battle moved to
-  another silo.
+  another silo.[^observer-expiry]
 - **A renewal closes the gap.** Rounds played between a crash and
   the renewal reached no observer. The grain answers a renewal
   with where the battle stands, and the relay brings its watchers
@@ -55,7 +55,7 @@ the connections it holds itself.
   In Azure the frontend and the API share one address, and the
   ingress routes by path (`/api` to the host). The affinity cookie
   is then a first-party one, and SignalR keeps its negotiation and
-  its fallback transports.
+  its fallback transports.[^sticky][^same-origin]
 
 ## Consequences
 
@@ -75,7 +75,7 @@ the connections it holds itself.
     `Watch`.
 - **Neutral / follow-ups:**
   - Whether session affinity also holds behind the routing by path
-    is not documented; the trial run in Azure checks it. If it
+    is not documented;[^affinity-paths] the trial run in Azure checks it. If it
     does not, the client connects over WebSockets without
     negotiating, which needs no affinity but has no fallback
     transport.
@@ -88,7 +88,8 @@ the connections it holds itself.
   in CI.
 - **Redis backplane** — rejected: proven and easy to run locally,
   but a cache that bills around the clock (about €15 a month for
-  the smallest one, December 2026) for this one purpose.
+  the smallest one, December 2026)[^redis-price] for this one
+  purpose.
 
 ## References
 
@@ -105,3 +106,27 @@ the connections it holds itself.
 [ADR-0005]: 0005-inter-module-services.md
 [ADR-0007]: 0007-turn-based.md
 [ADR-0015]: 0015-deployment.md
+
+[^observer-expiry]: Checked 2026-12-26, docs:
+    [Observers](https://learn.microsoft.com/en-us/dotnet/orleans/grains/observers).
+    "Active clients should resubscribe on a timer to keep their
+    subscriptions active."
+[^sticky]: Checked 2026-12-26, docs:
+    [ASP.NET Core SignalR production hosting and scaling](https://learn.microsoft.com/en-us/aspnet/core/signalr/scale),
+    section "Sticky sessions". "SignalR requires the same server
+    process handle all HTTP requests for a specific connection."
+[^same-origin]: Checked 2026-12-26, code:
+    `frontend/src/lib/arena/battle-hub.ts` connects with
+    `withCredentials: false`. That does not stop the affinity cookie:
+    `FetchHttpClient` of `@microsoft/signalr` 10.0.11 then asks for
+    `same-origin` credentials, and a shared address is one origin.
+[^affinity-paths]: Unverified 2026-12-26: neither
+    [Session affinity](https://learn.microsoft.com/en-us/azure/container-apps/sticky-sessions)
+    nor
+    [Rule-based routing](https://learn.microsoft.com/en-us/azure/container-apps/rule-based-routing)
+    mentions the other. Part 4 of the roadmap's checklist checks it.
+[^redis-price]: Checked 2026-12-26, calculated from the
+    [Azure Retail Prices API](https://prices.azure.com/api/retail/prices),
+    West Europe, 730 hours: Azure Cache for Redis Basic C0 at
+    €0.0201 an hour is €14.67, Azure Managed Redis B0 at €0.0173 is
+    €12.63.

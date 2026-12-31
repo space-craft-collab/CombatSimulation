@@ -197,6 +197,21 @@
 				</p>
 			{/if}
 		{/if}
+		{#if openBattles.paused}
+			<div
+				class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-400"
+				data-testid="lobby-paused"
+			>
+				<p>Live list paused after 5 minutes.</p>
+				<button
+					class="min-h-10 rounded-lg border border-slate-600 px-3 text-sm font-medium text-slate-200 enabled:cursor-pointer"
+					type="button"
+					onclick={() => openBattles.resume()}
+				>
+					Refresh
+				</button>
+			</div>
+		{/if}
 		{#if joinFailure}
 			<p class="mt-2 text-sm text-red-400" role="alert">{joinFailure}</p>
 		{/if}

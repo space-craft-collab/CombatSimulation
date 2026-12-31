@@ -100,9 +100,19 @@ public static class ModuleDatabaseExtensions
         }
     }
 
-    private static string GetConnectionString(IServiceProvider provider)
+    /// <summary>
+    /// Reads the required SQL Server connection string, throwing if
+    /// it is missing or blank (ADR-0011). Call at startup so a
+    /// misconfigured host fails immediately instead of only on its
+    /// first database access.
+    /// </summary>
+    /// <param name="configuration">The host configuration.</param>
+    /// <returns>The non-empty SQL Server connection string.</returns>
+    public static string GetRequiredSqlConnectionString(this IConfiguration configuration)
     {
-        var connectionString = provider.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionName);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var connectionString = configuration.GetConnectionString(ConnectionName);
 
         return string.IsNullOrWhiteSpace(connectionString)
             ? throw new InvalidOperationException(
@@ -110,4 +120,7 @@ public static class ModuleDatabaseExtensions
                 + "start it with `docker compose up -d` and copy appsettings.Development.example.json.")
             : connectionString;
     }
+
+    private static string GetConnectionString(IServiceProvider provider) =>
+        provider.GetRequiredService<IConfiguration>().GetRequiredSqlConnectionString();
 }

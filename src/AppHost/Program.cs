@@ -50,6 +50,11 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+// ADR-0011: the cold path needs SQL Server in every environment.
+// Outside Development no migration runs at startup, so check the
+// setting here instead of waiting for the first request to fail.
+_ = app.Configuration.GetRequiredSqlConnectionString();
+
 app.UseCors();
 
 app.MapOpenApi();

@@ -6,8 +6,9 @@
 #   docker build -t orleans-monster-arena .
 #   scripts/check-image.sh orleans-monster-arena
 #
-# It needs no database: outside Development the host does not touch
-# SQL Server until somebody asks for data.
+# It needs no running database: outside Development the host does
+# not connect to SQL Server until somebody asks for data, though
+# it checks at startup that a Sql connection string is set (ADR-0011).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -47,6 +48,7 @@ esac
 docker compose --progress quiet -p "$project" run --detach --name "$azurite" \
   --publish 127.0.0.1:18080:8080 azurite >/dev/null
 docker run --detach --name "$app" --network "container:$azurite" \
+  --env ConnectionStrings__Sql="Server=127.0.0.1,1;Database=Unused;" \
   --env ConnectionStrings__TableStorage=UseDevelopmentStorage=true \
   "$image" >/dev/null
 

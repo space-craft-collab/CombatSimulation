@@ -137,11 +137,12 @@ ready for the public.
 
 **5. Ready for the public**
 
-- [ ] Rate limit per IP address: about 10 new battles a minute,
-      20 live connections at a time, and about 300 other requests
-      a minute, enough for 20 people behind one address (the arena
-      page alone reads 15 times a minute). Behind the ingress the
-      caller's address comes from the forwarded headers
+- [ ] Rate limit per IP address: about 5 new battles a minute,
+      10 live connections at a time, and about 120 other requests
+      a minute, enough for 3–5 people behind one address (the
+      arena page alone reads 15 times a minute[^arena-poll]).
+      Behind the ingress the caller's address comes from the
+      forwarded headers
 - [ ] The frontend server passes its visitor's address on when it
       renders a page, or all visitors would share one limit. The
       host believes it only if the call proves to come from the
@@ -157,9 +158,13 @@ ready for the public.
       win counts twice
       ([ADR-0003](adr/0003-no-outbox.md))
 - [ ] `/health/ready` is asked at startup only and `/health`
-      afterwards, or the checks keep the database awake. The
-      startup check allows for the minute a paused database needs,
-      or Azure restarts the host while it waits
+      afterwards, or the checks keep the database
+      awake.[^sql-sessions] The startup check allows for the
+      minute a paused database needs,[^sql-resume] or Azure
+      restarts the host while it waits
+- [x] The arena page stops polling for open battles after
+      5 minutes (with a note and a refresh button), so an idle
+      tab keeps neither the host nor the paused database awake
 - [ ] The start page shows without the Catalog and says that the
       server is waking up, instead of waiting or showing an error
 - [ ] A note at the nickname: names are not protected, do not
@@ -175,7 +180,9 @@ ready for the public.
       existing version ([ADR-0015](adr/0015-deployment.md))
 - [ ] Both Container Apps, the migration job, Azure SQL (free
       offer, set to pause at its limit) and the storage account
-- [ ] Budget alert at €5 a month
+- [ ] Budget alert at €5 a month, and an Azure alert on the SQL
+      database's "Free amount remaining" so unexpected traffic is
+      caught before the database pauses
 
 ### Definition of done
 
@@ -227,3 +234,17 @@ inherited is in its checklist above.
 [full-roadmap]: https://github.com/space-craft-collab/CombatSimulation/blob/54da1cd2d0c3e3772e18a4766cfff9ca939b3087/docs/ROADMAP.md
 [roadmap-4.5]: https://github.com/space-craft-collab/CombatSimulation/blob/9cb41b8d7615ea00348d290a291b887d9ad4d0ee/docs/ROADMAP.md
 [roadmap-4]: https://github.com/space-craft-collab/CombatSimulation/blob/419df4f54797e449d592fd1b94c7803d41d7f904/docs/ROADMAP.md
+
+[^arena-poll]: Checked 2026-12-31, code:
+    `frontend/src/lib/arena/lobby.ts`, `LOBBY_REFRESH_MS` is 4,000 ms
+    and `LOBBY_POLL_LIMIT_MS` is 5 minutes, only while the page is
+    visible (`frontend/src/lib/arena/open-battles.svelte.ts`).
+[^sql-sessions]: Checked 2026-12-26, docs:
+    [Serverless auto-pause and auto-resume](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-auto-pause-resume),
+    section "Auto-pause": the database pauses only with "Number of
+    sessions = 0". Every check opens a connection
+    (`src/Shared.Infrastructure/Persistence/ModuleDatabaseHealthCheck.cs`).
+[^sql-resume]: Checked 2026-12-26, docs:
+    [Serverless auto-pause and auto-resume](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-auto-pause-resume),
+    section "Latency". "The latency is generally about one minute to
+    auto-resume". The first connection fails with error 40613.

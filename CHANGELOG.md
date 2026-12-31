@@ -62,6 +62,15 @@ this file's history ([Phases 0–3][full-changelog],
   two-column battle cockpit, a sticky team sidebar aligned with
   the monster grid on arena pages, and a two-column player
   dashboard, while keeping phone layouts intact.
+- The arena page pauses polling for open battles after 5 minutes
+  (with a notice and a refresh button), so an idle tab stops
+  keeping the host and the paused database awake.
+
+#### Fixed
+- The host checks at startup that `ConnectionStrings:Sql` is set
+  in every environment ([ADR-0011](docs/adr/0011-sql-server-required.md)),
+  instead of booting outside Development and failing only on the
+  first database access.
 
 #### Decided
 - [ADR-0014](docs/adr/0014-orleans-backplane.md) (Proposed):

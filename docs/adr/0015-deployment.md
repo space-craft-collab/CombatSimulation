@@ -57,7 +57,8 @@ replicas; the two exclude each other.
 
 - **Positive:**
   - Little traffic stays inside the monthly free grants of
-    Container Apps and the free Azure SQL database.
+    Container Apps[^aca-free] and the free Azure SQL
+    database.[^sql-free]
   - No password for Azure, SQL or storage in the repository, the
     images or GitHub.
   - What is online always has a version, and a way back.
@@ -69,14 +70,14 @@ replicas; the two exclude each other.
   - Going back to an older version does not take the schema back.
 - **Neutral / follow-ups:**
   - If the cold start is too slow, one replica can stay up, for
-    roughly €12 to €43 a month (December 2026).
+    roughly €12 to €43 a month (December 2026).[^replica-price]
   - Azurite and the SQL Server container stay the stores for
     development and CI, reached by connection string.
 
 ## Alternatives considered
 
 - **At least two replicas** — rejected: a restart would go
-  unnoticed, for roughly €26 to €92 a month.
+  unnoticed, for roughly €26 to €92 a month.[^replica-price]
 - **Deploying every push to `main`** — rejected: a push says that
   something changed, not that it should be online.
 - **Building in Azure** — rejected: it needs an Azure Container
@@ -99,3 +100,26 @@ replicas; the two exclude each other.
 [ADR-0002]: 0002-orleans-cohosted.md
 [ADR-0004]: 0004-sveltekit-frontend.md
 [ADR-0014]: 0014-orleans-backplane.md
+
+[^aca-free]: Checked 2026-12-26, docs:
+    [Billing in Azure Container Apps](https://learn.microsoft.com/en-us/azure/container-apps/billing),
+    section "Consumption plan": free each month are "The first 180,000
+    vCPU-seconds", "The first 360,000 GiB-seconds" and "The first 2
+    million HTTP requests". With 0.5 vCPU and 1 GiB for the host and
+    half of that for the frontend, one replica of each may run for
+    about 66 hours a month (180,000 / 0.75 / 3,600).
+[^sql-free]: Checked 2026-12-26, docs:
+    [Azure SQL Database free tier](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-offer).
+    "For each database, you get 100,000 vCore seconds, 32 GB of data,
+    and 32 GB of backup storage free per month". An awake database is
+    billed for at least 0.5 vCores, or 0.7 where its minimum memory
+    counts for more
+    ([billing](https://learn.microsoft.com/en-us/azure/azure-sql/database/serverless-tier-billing)),
+    so it may be awake for about 40 to 55 hours a month.
+[^replica-price]: Checked 2026-12-26, calculated from the
+    [Azure Retail Prices API](https://prices.azure.com/api/retail/prices)
+    for a replica with 0.5 vCPU and 1 GiB in West Europe, 30 days,
+    less the free grant, at €0.91 to the dollar. Idle ($0.000004 per
+    vCPU-second and per GiB-second): €12 for one, €26 for two. Active
+    ($0.000034 per vCPU-second): €43 and €92. In North Europe and
+    Germany West Central one active replica is about €30.
