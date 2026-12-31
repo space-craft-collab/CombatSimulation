@@ -59,13 +59,13 @@
 		</button>
 	</div>
 
-	<dl class="grid grid-cols-4 gap-x-3">
+	<dl class="grid grid-cols-4 gap-x-2 sm:gap-x-3">
 		{#each STATS as stat (stat.key)}
 			{@const value = species[stat.key]}
-			<div>
+			<div class="min-w-0">
 				<dt class="sr-only">{stat.name}</dt>
 				<dd>
-					<span class="flex items-baseline justify-between text-xs" aria-hidden="true">
+					<span class="flex items-baseline justify-between gap-1 text-xs" aria-hidden="true">
 						<span class="text-slate-400">{stat.label}</span>
 						<span class="font-semibold text-slate-200 tabular-nums">{value}</span>
 					</span>

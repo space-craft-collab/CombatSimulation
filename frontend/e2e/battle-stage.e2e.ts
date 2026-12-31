@@ -63,10 +63,61 @@ test('on a phone, a 3-vs-3 battle shows the stage, the abilities and the strike 
 	expect(listBottom).toBeLessThanOrEqual(strikeTop);
 });
 
+test.describe('on a narrow phone', () => {
+	test.use({ viewport: { width: 360, height: 800 } });
+
+	test('the arena monster picker fits without horizontal scrolling', async ({ page }) => {
+		const nickname = `e2e-narrow-${Date.now()}`;
+		await page
+			.context()
+			.addInitScript((name) => localStorage.setItem('arena.nickname', name), nickname);
+
+		await page.goto('/arenas/volcano', { waitUntil: 'networkidle' });
+
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+			)
+		).toBe(true);
+
+		const first = page.getByTestId('species-ember-fox');
+		const second = page.getByTestId('species-frost-owl');
+		const firstRect = await first.evaluate((element) => element.getBoundingClientRect());
+		const secondRect = await second.evaluate((element) => element.getBoundingClientRect());
+		expect(secondRect.top).toBeGreaterThan(firstRect.top);
+
+		// All four stat bars stay inside the viewport width.
+		const statsRight = await first
+			.locator('dl')
+			.evaluate((element) => element.getBoundingClientRect().right);
+		expect(statsRight).toBeLessThanOrEqual(360);
+	});
+});
+
 test.describe('on a phone on its side', () => {
 	test.use({ viewport: { width: 844, height: 390 } });
 
 	test('the controls stand beside the stage, and all of it fits the screen', async ({ page }) => {
+		const nickname = `e2e-land-${Date.now()}`;
+		await page
+			.context()
+			.addInitScript((name) => localStorage.setItem('arena.nickname', name), nickname);
+
+		await page.goto('/arenas/volcano', { waitUntil: 'networkidle' });
+		// On a phone on its side the monster picker stays one column with no horizontal scroll.
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= document.documentElement.clientWidth
+			)
+		).toBe(true);
+		const firstTop = await page
+			.getByTestId('species-ember-fox')
+			.evaluate((element) => element.getBoundingClientRect().top);
+		const secondTop = await page
+			.getByTestId('species-frost-owl')
+			.evaluate((element) => element.getBoundingClientRect().top);
+		expect(secondTop).toBeGreaterThan(firstTop);
+
 		await fightTheBot(page);
 
 		const stage = page.getByTestId('stage');
@@ -103,11 +154,10 @@ test.describe('on a desktop monitor', () => {
 		const dock = page.getByTestId('team-dock');
 		await expect(dock).toBeVisible();
 
-		const speciesRight = await speciesList.evaluate(
-			(element) => element.getBoundingClientRect().right
-		);
-		const dockLeft = await dock.evaluate((element) => element.getBoundingClientRect().left);
-		expect(speciesRight).toBeLessThanOrEqual(dockLeft);
+		const speciesRect = await speciesList.evaluate((element) => element.getBoundingClientRect());
+		const dockRect = await dock.evaluate((element) => element.getBoundingClientRect());
+		expect(speciesRect.right).toBeLessThanOrEqual(dockRect.left);
+		expect(Math.abs(speciesRect.top - dockRect.top)).toBeLessThanOrEqual(1);
 
 		for (const speciesId of ['ember-fox', 'lava-crab', 'frost-owl']) {
 			await page.getByTestId(`species-${speciesId}`).getByRole('button', { name: /Add/ }).click();
