@@ -1,3 +1,5 @@
+using Battles.Grains.Abstractions;
+
 namespace Battles.Features.GetBattle;
 
 /// <summary>
@@ -20,4 +22,21 @@ internal sealed record CombatantResponse(
     int HitPoints,
     int MaxHitPoints,
     IReadOnlyList<AbilityCooldownResponse> Abilities,
-    IReadOnlyList<EffectResponse> Effects);
+    IReadOnlyList<EffectResponse> Effects)
+{
+    /// <summary>
+    /// Maps a grain combatant snapshot to its API representation.
+    /// </summary>
+    public static CombatantResponse From(CombatantSnapshot combatant) =>
+        new(
+            combatant.Slot,
+            combatant.ParticipantId,
+            combatant.IsBot,
+            combatant.SpeciesId,
+            combatant.HitPoints,
+            combatant.MaxHitPoints,
+            [.. combatant.Abilities.Select(ability =>
+                new AbilityCooldownResponse(ability.AbilityId, ability.RoundsLeft))],
+            [.. combatant.Effects.Select(effect =>
+                new EffectResponse(effect.Kind, effect.Value, effect.RoundsLeft))]);
+}

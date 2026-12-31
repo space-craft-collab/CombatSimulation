@@ -55,10 +55,13 @@ public static class BattlesModule
         services.AddSingleton<JoinBattleService>();
         services.AddSingleton<ListBattlesService>();
 
-        // Round deltas leave through SignalR (ADR-0007); the grain
-        // publishes into the hub of the same process (ADR-0002).
+        // Round deltas leave through SignalR (ADR-0007); each silo's
+        // relay subscribes to battle grains as an observer and fans
+        // deltas out to its own local connections (ADR-0014).
         services.AddSignalR();
         services.AddSingleton<BattleEventPublisher>();
+        services.AddSingleton<BattleRelay>();
+        services.AddHostedService<BattleRelayRenewalService>();
 
         return services;
     }

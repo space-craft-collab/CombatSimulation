@@ -4,10 +4,8 @@ using Microsoft.AspNetCore.SignalR;
 namespace Battles.Features.WatchBattle;
 
 /// <summary>
-/// Pushes round deltas from the battle grain to the battle's
-/// watchers. The silo shares the web host's process (ADR-0002), so
-/// the grain reaches the hub context directly; several silos will
-/// need a SignalR backplane (Phase 5).
+/// Pushes round deltas from this process's <see cref="BattleRelay"/>
+/// to the SignalR connections this process holds (ADR-0014).
 /// </summary>
 /// <param name="hub">The hub's connections and groups.</param>
 internal sealed class BattleEventPublisher(IHubContext<BattleHub> hub)

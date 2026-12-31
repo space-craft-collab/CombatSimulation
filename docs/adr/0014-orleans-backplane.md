@@ -81,7 +81,9 @@ the connections it holds itself.
     does not, the client connects over WebSockets without
     negotiating, which needs no affinity but has no fallback
     transport.
-  - The interval is set while building the crash test.
+  - The default renewal interval is 10 seconds and the grain
+    expires unrenewed observers after 45 seconds (both
+    configurable under `Battles:Timing`).
 
 ## Alternatives considered
 

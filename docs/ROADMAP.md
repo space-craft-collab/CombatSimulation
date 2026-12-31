@@ -103,11 +103,11 @@ ready for the public.
 
 **3. Backplane and migrations**
 
-- [ ] The relay of
+- [x] The relay of
       [ADR-0014](adr/0014-orleans-backplane.md): a watcher on
       one silo follows a battle on another, also after the
       battle's silo crashed
-- [ ] The relay also delivers the end of a battle its grain has
+- [x] The relay also delivers the end of a battle its grain has
       already handed over: the final state comes from SQL
 - [ ] SignalR reconnects for up to 2 minutes (instead of giving
       up after ~42 s[^signalr-reconnect]) while showing an

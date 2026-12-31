@@ -6,6 +6,7 @@ using Battles.Grains.Abstractions;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace OrleansMonsterArena.Tests;
@@ -207,6 +208,140 @@ public sealed class BattleHubTests(AppHostFixture host)
         Assert.Equal(battle.BattleId, first.BattleId);
         Assert.Equal(BattleStatus.InProgress, first.Status);
         Assert.Equal(2, first.Combatants.Count);
+    }
+
+    [Fact]
+    public async Task RenewAllAsync_MissedRoundAfterObserverLost_CatchesUpAndResumesLiveDeltas()
+    {
+        // Arrange: watch a battle, then remove the relay's observer on
+        // the grain to simulate the grain moving to another silo.
+        await using var connection = await ConnectAsync();
+        var deltas = Collect(connection);
+        using var client = host.Factory.CreateClient();
+        var driver = new HttpBattleDriver(client);
+        var battle = await driver.StartAgainstBotAsync("player-1", GolemPair);
+        await connection.InvokeAsync<BattleResponse>("Watch", battle.BattleId, Cancellation);
+
+        var relay = host.Factory.Services.GetRequiredService<BattleRelay>();
+        var grains = host.Factory.Services.GetRequiredService<IGrainFactory>();
+        await grains.GetGrain<ILiveBattleGrain>(battle.BattleId).UnsubscribeAsync(relay.Observer);
+
+        // Act: round 1 resolves with no observer, then renewal runs.
+        var afterRound1 = await driver.StrikeAsync(battle.BattleId, "player-1");
+        Assert.Equal(2, afterRound1.Round);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Cancellation);
+        Assert.False(deltas.TryRead(out _));
+
+        await relay.RenewAllAsync(Cancellation);
+
+        // Assert: the watcher gets a catch-up delta for round 1 with
+        // the new combatant state, and round 2 arrives live again.
+        var catchUp = await deltas.ReadAsync(Cancellation).AsTask().WaitAsync(WaitLimit, Cancellation);
+        Assert.Equal(battle.BattleId, catchUp.BattleId);
+        Assert.Equal(1, catchUp.Round);
+        Assert.Equal(BattleStatus.InProgress, catchUp.Status);
+        Assert.Empty(catchUp.Events);
+        Assert.Equal(
+            afterRound1.Combatants.Select(combatant => combatant.HitPoints),
+            catchUp.Combatants.Select(combatant => combatant.HitPoints));
+
+        await driver.StrikeAsync(battle.BattleId, "player-1");
+        var liveRound2 = await deltas.ReadAsync(Cancellation).AsTask().WaitAsync(WaitLimit, Cancellation);
+        Assert.Equal(2, liveRound2.Round);
+        Assert.NotEmpty(liveRound2.Events);
+    }
+
+    [Fact]
+    public async Task RenewAllAsync_BattleHandedOverToSqlWhileObserverLost_DeliversFinalStateFromColdStore()
+    {
+        // Arrange: watch a battle, drop the observer, and finish the
+        // battle so the grain writes to SQL and clears its hot state.
+        await using var connection = await ConnectAsync();
+        var deltas = Collect(connection);
+        using var client = host.Factory.CreateClient();
+        var driver = new HttpBattleDriver(client);
+        var opened = await driver.OpenAsync("player-1", ThreeMonsters);
+        await driver.JoinAsync(opened.BattleId, "player-2", "frost-owl");
+        await connection.InvokeAsync<BattleResponse>("Watch", opened.BattleId, Cancellation);
+
+        var relay = host.Factory.Services.GetRequiredService<BattleRelay>();
+        var grains = host.Factory.Services.GetRequiredService<IGrainFactory>();
+        var grain = grains.GetGrain<ILiveBattleGrain>(opened.BattleId);
+        await grain.UnsubscribeAsync(relay.Observer);
+
+        var final = await driver.PlayToTheEndAsync(opened.BattleId);
+        Assert.Equal(BattleStatus.Created, (await grain.GetStateAsync()).Status);
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Cancellation);
+        Assert.False(deltas.TryRead(out _));
+
+        // Act
+        await relay.RenewAllAsync(Cancellation);
+
+        // Assert: the relay reads the cleared battle from SQL and
+        // delivers its final state to the watcher.
+        var completed = await deltas.ReadAsync(Cancellation).AsTask().WaitAsync(WaitLimit, Cancellation);
+        Assert.Equal(opened.BattleId, completed.BattleId);
+        Assert.Equal(final.Round, completed.Round);
+        Assert.Equal(BattleStatus.Completed, completed.Status);
+        Assert.Equal("player-1", completed.WinnerId);
+        Assert.Null(completed.TurnDeadline);
+        Assert.Empty(completed.Events);
+        Assert.Equal(
+            final.Combatants.Select(combatant => combatant.HitPoints),
+            completed.Combatants.Select(combatant => combatant.HitPoints));
+    }
+
+    [Fact]
+    public async Task RenewAllAsync_OpenBattleJoinedWhileObserverLost_DeliversBattleStarted()
+    {
+        // Arrange
+        await using var connection = await ConnectAsync();
+        var started = new TaskCompletionSource<BattleResponse>();
+        connection.On<BattleResponse>(BattleHub.BattleStartedMethod, battle => started.TrySetResult(battle));
+        using var client = host.Factory.CreateClient();
+        var driver = new HttpBattleDriver(client);
+        var battle = await driver.OpenAsync("player-1", CrabTeam);
+        await connection.InvokeAsync<BattleResponse>("Watch", battle.BattleId, Cancellation);
+
+        var relay = host.Factory.Services.GetRequiredService<BattleRelay>();
+        var grains = host.Factory.Services.GetRequiredService<IGrainFactory>();
+        await grains.GetGrain<ILiveBattleGrain>(battle.BattleId).UnsubscribeAsync(relay.Observer);
+
+        // Act: opponent joins while observer is gone, then renewal runs.
+        await driver.JoinAsync(battle.BattleId, "player-2", "ember-fox");
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Cancellation);
+        Assert.False(started.Task.IsCompleted);
+
+        await relay.RenewAllAsync(Cancellation);
+
+        // Assert
+        var first = await started.Task.WaitAsync(WaitLimit, Cancellation);
+        Assert.Equal(battle.BattleId, first.BattleId);
+        Assert.Equal(BattleStatus.InProgress, first.Status);
+        Assert.Equal(2, first.Combatants.Count);
+    }
+
+    [Fact]
+    public async Task Disconnect_AfterWatch_LeavesRemainingWatchersWorking()
+    {
+        // Arrange: two watchers; the first disconnects without calling Unwatch.
+        var leaving = await ConnectAsync();
+        await using var staying = await ConnectAsync();
+        var received = Collect(staying);
+        using var client = host.Factory.CreateClient();
+        var driver = new HttpBattleDriver(client);
+        var battle = await driver.StartAgainstBotAsync("player-1", GolemPair);
+        await leaving.InvokeAsync<BattleResponse>("Watch", battle.BattleId, Cancellation);
+        await staying.InvokeAsync<BattleResponse>("Watch", battle.BattleId, Cancellation);
+
+        // Act
+        await leaving.DisposeAsync();
+        await driver.StrikeAsync(battle.BattleId, "player-1");
+
+        // Assert: the staying watcher still receives the round delta.
+        var delta = await received.ReadAsync(Cancellation).AsTask().WaitAsync(WaitLimit, Cancellation);
+        Assert.Equal(battle.BattleId, delta.BattleId);
+        Assert.Equal(1, delta.Round);
     }
 
     private static ChannelReader<BattleEventDto> Collect(HubConnection connection)

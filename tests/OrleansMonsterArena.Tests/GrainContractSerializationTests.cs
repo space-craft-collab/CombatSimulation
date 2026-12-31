@@ -78,4 +78,56 @@ public sealed class GrainContractSerializationTests(AppHostFixture host)
         Assert.Equal(state.Combatants[0].Abilities, combatant.Abilities);
         Assert.Equal(state.Combatants[0].Effects, combatant.Effects);
     }
+
+    [Fact]
+    public void Serialize_BattleRoundDelta_RoundTripsAllFields()
+    {
+        // Arrange
+        var serializer = host.Factory.Services.GetRequiredService<Serializer>();
+        var delta = new BattleRoundDelta(
+            Guid.NewGuid(),
+            2,
+            BattleStatus.InProgress,
+            null,
+            DateTimeOffset.UnixEpoch.AddMinutes(1),
+            [
+                new RoundEventSnapshot(
+                    RoundEventType.Ability,
+                    0,
+                    2,
+                    "ember-burst",
+                    18,
+                    0,
+                    42,
+                    AttackEffectiveness.Strong,
+                    RoundEffect.Burn),
+            ],
+            [
+                new CombatantSnapshot(
+                    0,
+                    "player-1",
+                    false,
+                    "ember-fox",
+                    48,
+                    50,
+                    [new AbilityCooldown("ember-burst", 2)],
+                    [new ActiveEffectSnapshot(StatusEffect.Burn, 5, 2)]),
+            ]);
+
+        // Act
+        var copy = serializer.Deserialize<BattleRoundDelta>(serializer.SerializeToArray(delta));
+
+        // Assert
+        Assert.NotNull(copy);
+        Assert.Equal(
+            delta with { Events = [], Combatants = [] },
+            copy with { Events = [], Combatants = [] });
+        Assert.Equal(delta.Events, copy.Events);
+        var combatant = Assert.Single(copy.Combatants);
+        Assert.Equal(
+            delta.Combatants[0] with { Abilities = [], Effects = [] },
+            combatant with { Abilities = [], Effects = [] });
+        Assert.Equal(delta.Combatants[0].Abilities, combatant.Abilities);
+        Assert.Equal(delta.Combatants[0].Effects, combatant.Effects);
+    }
 }

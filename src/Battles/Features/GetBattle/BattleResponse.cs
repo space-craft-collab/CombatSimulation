@@ -40,17 +40,7 @@ internal sealed record BattleResponse(
             state.Round,
             state.WinnerId,
             state.TurnDeadline,
-            [.. state.Combatants.Select(combatant => new CombatantResponse(
-                combatant.Slot,
-                combatant.ParticipantId,
-                combatant.IsBot,
-                combatant.SpeciesId,
-                combatant.HitPoints,
-                combatant.MaxHitPoints,
-                [.. combatant.Abilities.Select(ability =>
-                    new AbilityCooldownResponse(ability.AbilityId, ability.RoundsLeft))],
-                [.. combatant.Effects.Select(effect =>
-                    new EffectResponse(effect.Kind, effect.Value, effect.RoundsLeft))]))],
+            [.. state.Combatants.Select(CombatantResponse.From)],
             state.Difficulty);
 
     /// <summary>

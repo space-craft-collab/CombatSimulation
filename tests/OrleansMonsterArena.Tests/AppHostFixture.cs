@@ -52,18 +52,32 @@ public sealed class AppHostFixture(SqlServerFixture sql) : IAsyncDisposable
     /// <param name="tableStorage">The Table Storage connection string;
     /// empty keeps grain storage and reminders in memory.</param>
     /// <param name="deadline">The turn and join deadline.</param>
+    /// <param name="observerRenewal">Optional override for the relay's
+    /// observer renewal interval.</param>
     /// <returns>A host factory that boots on first use.</returns>
-    public static WebApplicationFactory<Program> CreateFactory(string sql, string tableStorage, TimeSpan deadline) =>
+    public static WebApplicationFactory<Program> CreateFactory(
+        string sql,
+        string tableStorage,
+        TimeSpan deadline,
+        TimeSpan? observerRenewal = null) =>
         new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder
-                .UseSetting($"ConnectionStrings:{ModuleDatabaseExtensions.ConnectionName}", sql)
-                .UseSetting($"ConnectionStrings:{SiloStorageExtensions.TableStorageConnectionName}", tableStorage)
-                .UseSetting("Cors:AllowedOrigins:0", FrontendOrigin)
-                .UseSetting("Battles:Timing:TurnDeadline", deadline.ToString())
-                .UseSetting("Battles:Timing:JoinDeadline", deadline.ToString())
-                .UseSetting("Battles:Timing:BotRoundInterval", "00:00:00.020")
-                .ConfigureTestServices(services => services.AddSingleton(provider => new BotOpponent(
-                    provider.GetRequiredService<ICatalogQueryService>(), FirstOfWhatIsLeft))));
+            .WithWebHostBuilder(builder =>
+            {
+                builder
+                    .UseSetting($"ConnectionStrings:{ModuleDatabaseExtensions.ConnectionName}", sql)
+                    .UseSetting($"ConnectionStrings:{SiloStorageExtensions.TableStorageConnectionName}", tableStorage)
+                    .UseSetting("Cors:AllowedOrigins:0", FrontendOrigin)
+                    .UseSetting("Battles:Timing:TurnDeadline", deadline.ToString())
+                    .UseSetting("Battles:Timing:JoinDeadline", deadline.ToString())
+                    .UseSetting("Battles:Timing:BotRoundInterval", "00:00:00.020")
+                    .ConfigureTestServices(services => services.AddSingleton(provider => new BotOpponent(
+                        provider.GetRequiredService<ICatalogQueryService>(), FirstOfWhatIsLeft)));
+
+                if (observerRenewal is { } interval)
+                {
+                    builder.UseSetting("Battles:Timing:ObserverRenewalInterval", interval.ToString());
+                }
+            });
 
     /// <summary>
     /// The bot's draw in the test hosts: always the first species

@@ -48,4 +48,20 @@ public interface ILiveBattleGrain : IGrainWithGuidKey
     /// </summary>
     /// <returns>The current state.</returns>
     Task<BattleState> GetStateAsync();
+
+    /// <summary>
+    /// Subscribes or renews an observer for this battle's live updates
+    /// (ADR-0014) and returns the battle's current state so the caller
+    /// can close any gap since its last update.
+    /// </summary>
+    /// <param name="observer">The silo relay's observer reference.</param>
+    /// <returns>The battle's state at the time of subscribing.</returns>
+    Task<BattleState> SubscribeAsync(IBattleObserver observer);
+
+    /// <summary>
+    /// Removes an observer once its silo has no local watchers left.
+    /// </summary>
+    /// <param name="observer">The observer to remove.</param>
+    /// <returns>A task that completes once the observer is removed.</returns>
+    Task UnsubscribeAsync(IBattleObserver observer);
 }

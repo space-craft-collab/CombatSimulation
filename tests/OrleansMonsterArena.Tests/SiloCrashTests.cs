@@ -1,6 +1,11 @@
+using System.Threading.Channels;
 using Battles.Features.GetBattle;
+using Battles.Features.WatchBattle;
 using Battles.Grains.Abstractions;
 using Battles.Infrastructure;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Orleans.Runtime;
 using Orleans.Runtime.Placement;
@@ -12,7 +17,9 @@ namespace OrleansMonsterArena.Tests;
 /// <summary>
 /// Two silos in one cluster on Table Storage, one of which crashes:
 /// its battles go on from their last stored round on the other one,
-/// with a human in them or not.
+/// with a human in them or not, and watchers connected to the
+/// surviving silo keep receiving round deltas before and after the
+/// crash (ADR-0014).
 /// </summary>
 /// <param name="azurite">The Table Storage both silos share.</param>
 /// <param name="sql">The SQL Server both silos share.</param>
@@ -26,6 +33,10 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
 
     // Slow enough to crash the silo in the middle of the bots' battle.
     private static readonly TimeSpan BotRoundInterval = TimeSpan.FromSeconds(1);
+
+    // Fast enough that the surviving silo's relay restores its
+    // subscriptions promptly after failover.
+    private static readonly TimeSpan ObserverRenewal = TimeSpan.FromSeconds(1);
 
     private static readonly TimeSpan BootLimit = TimeSpan.FromSeconds(30);
 
@@ -45,12 +56,15 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task CrashSilo_BattlesInProgress_GoOnFromTheirLastStoredRound()
+    public async Task CrashSilo_BattlesInProgress_GoOnFromTheirLastStoredRoundAndKeepWatchersUpdated()
     {
-        // Arrange: a cluster of two, and two battles on the silo that
-        // is about to crash.
+        // Arrange: a cluster of two, and three battles on the silo
+        // that is about to crash — a human battle, a watched bot
+        // battle, and an unwatched bot battle that must wake via its
+        // reminder alone.
         var database = sql.ConnectionStringFor("SiloCrashTests");
-        await using var survivor = AppHostFixture.CreateFactory(database, azurite.ConnectionString, TurnDeadline);
+        await using var survivor = AppHostFixture.CreateFactory(
+            database, azurite.ConnectionString, TurnDeadline, ObserverRenewal);
         using var client = survivor.CreateClient();
         var driver = new HttpBattleDriver(client);
         await using var doomed = new AppHostProcess(
@@ -59,10 +73,30 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
         var doomedSilo = await JoinedSiloAsync(grains, doomed);
 
         var withHuman = await StartOnAsync(grains, doomedSilo, Side("player-1", isBot: false), Side("bot-1", isBot: true));
-        var onlyBots = await StartOnAsync(grains, doomedSilo, Side("bot-1", isBot: true), Side("bot-2", isBot: true));
+        var watchedBots = await StartOnAsync(grains, doomedSilo, Side("bot-1", isBot: true), Side("bot-2", isBot: true));
+        var onlyBots = await StartOnAsync(grains, doomedSilo, Side("bot-3", isBot: true), Side("bot-4", isBot: true));
+
+        // Watch the two battles from the surviving silo while their
+        // grains run on the doomed silo (cross-silo backplane).
+        await using var humanWatch = await ConnectAsync(survivor);
+        var humanDeltas = Collect(humanWatch);
+        await humanWatch.InvokeAsync<BattleResponse>("Watch", withHuman, Cancellation);
+
+        await using var botsWatch = await ConnectAsync(survivor);
+        var botDeltas = Collect(botsWatch);
+        await botsWatch.InvokeAsync<BattleResponse>("Watch", watchedBots, Cancellation);
 
         var humanBefore = await driver.StrikeAsync(withHuman, "player-1");
         Assert.Equal(2, humanBefore.Round);
+        var crossSiloHuman = await humanDeltas.ReadAsync(Cancellation).AsTask().WaitAsync(BootLimit, Cancellation);
+        Assert.Equal(withHuman, crossSiloHuman.BattleId);
+        Assert.Equal(1, crossSiloHuman.Round);
+        Assert.NotEmpty(crossSiloHuman.Events);
+
+        var crossSiloBot = await botDeltas.ReadAsync(Cancellation).AsTask().WaitAsync(BootLimit, Cancellation);
+        Assert.Equal(watchedBots, crossSiloBot.BattleId);
+        Assert.NotEmpty(crossSiloBot.Events);
+
         var botsBefore = await WaitAsync(
             () => driver.GetAsync(onlyBots), battle => battle.Round >= 2, BootLimit);
         Assert.Equal(BattleStatus.InProgress, botsBefore.Status);
@@ -70,23 +104,77 @@ public sealed class SiloCrashTests(AzuriteFixture azurite, SqlServerFixture sql)
         // Act
         await doomed.CrashAsync();
 
-        // Assert: the human's battle stands where it stood, and can be
-        // played to its end.
+        // Assert: the human's battle stands where it stood, can be
+        // played to its end, and the watcher on the surviving silo
+        // receives its completion.
         var humanAfter = await WaitAsync(() => driver.GetAsync(withHuman), _ => true, FailoverLimit);
         Assert.Equal(BattleStatus.InProgress, humanAfter.Status);
         Assert.Equal(humanBefore.Round, humanAfter.Round);
         Assert.Equal(humanBefore.TurnDeadline, humanAfter.TurnDeadline);
         Assert.Equal(HitPoints(humanBefore), HitPoints(humanAfter));
-        BattleAssert.Decided(await driver.PlayToTheEndAsync(withHuman));
+        var humanFinal = await driver.PlayToTheEndAsync(withHuman);
+        BattleAssert.Decided(humanFinal);
 
-        // Assert: the bots' battle ends on its own. Only the cold store
-        // is asked, since a call to the grain would wake the battle.
+        var humanFinalDelta = await ReadUntilCompletedAsync(humanDeltas, FailoverLimit);
+        Assert.Equal(withHuman, humanFinalDelta.BattleId);
+        Assert.Equal(humanFinal.Round, humanFinalDelta.Round);
+        Assert.Equal(humanFinal.WinnerId, humanFinalDelta.WinnerId);
+
+        // Assert: the watched bots' battle finishes and its watcher
+        // receives the completion (live or from SQL on renewal).
+        var botsFinalDelta = await ReadUntilCompletedAsync(botDeltas, FailoverLimit);
+        Assert.Equal(watchedBots, botsFinalDelta.BattleId);
+        Assert.NotNull(botsFinalDelta.WinnerId);
+
+        // Assert: the unwatched bots' battle ends on its own via its
+        // reminder. Only the cold store is asked, since a call to the
+        // grain would wake the battle.
         var snapshots = survivor.Services.GetRequiredService<BattleSnapshotReadRepository>();
         var botsAfter = await WaitAsync(
             () => snapshots.FindAsync(onlyBots, Cancellation), snapshot => snapshot is not null, WakeUpLimit);
         Assert.NotNull(botsAfter);
         Assert.NotNull(botsAfter.WinnerId);
         Assert.True(botsAfter.Round >= botsBefore.Round);
+    }
+
+    private static async Task<HubConnection> ConnectAsync(WebApplicationFactory<Program> factory)
+    {
+        var server = factory.Server;
+        var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(server.BaseAddress, BattleHub.Route), options =>
+            {
+                options.Transports = HttpTransportType.LongPolling;
+                options.HttpMessageHandlerFactory = _ => server.CreateHandler();
+            })
+            .Build();
+        await connection.StartAsync(Cancellation);
+
+        return connection;
+    }
+
+    private static ChannelReader<BattleEventDto> Collect(HubConnection connection)
+    {
+        var channel = Channel.CreateUnbounded<BattleEventDto>();
+        connection.On<BattleEventDto>(BattleHub.RoundResolvedMethod, delta => channel.Writer.TryWrite(delta));
+
+        return channel.Reader;
+    }
+
+    private static async Task<BattleEventDto> ReadUntilCompletedAsync(
+        ChannelReader<BattleEventDto> deltas,
+        TimeSpan limit)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Cancellation);
+        timeout.CancelAfter(limit);
+
+        while (true)
+        {
+            var delta = await deltas.ReadAsync(timeout.Token);
+            if (delta.Status == BattleStatus.Completed)
+            {
+                return delta;
+            }
+        }
     }
 
     private static ParticipantSetup Side(string id, bool isBot) => new(id, isBot, [.. Pair]);

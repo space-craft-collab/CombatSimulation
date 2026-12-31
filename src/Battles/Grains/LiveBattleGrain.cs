@@ -1,7 +1,6 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Battles.Domain;
-using Battles.Features.GetBattle;
-using Battles.Features.WatchBattle;
 using Battles.Grains.Abstractions;
 using Battles.Infrastructure;
 using Catalog.Contracts;
@@ -21,20 +20,21 @@ namespace Battles.Grains;
 /// decide inline, so a human vs bot battle needs no timer. A reminder
 /// enforces the human turn deadline; a grain timer plays the rounds
 /// of a battle that has only bots left, and a reminder wakes such a
-/// battle again if its silo died. Every resolved round leaves
-/// as a <see cref="BattleEventDto"/> over SignalR once it is stored.
-/// A completed battle crosses to the cold store (ADR-0003): its
-/// snapshot goes to SQL, a decided result to the player stats, and
-/// the hot state is cleared before the grain deactivates.
+/// battle again if its silo died. Every resolved round is pushed to
+/// subscribed <see cref="IBattleObserver"/> instances once it is
+/// stored (ADR-0014); each silo's relay delivers it to its local
+/// SignalR watchers. A completed battle crosses to the cold store
+/// (ADR-0003): its snapshot goes to SQL, a decided result to the
+/// player stats, and the hot state is cleared before the grain
+/// deactivates.
 /// </summary>
 /// <param name="state">The battle's persistent state.</param>
 /// <param name="catalog">Source of the species base stats.</param>
 /// <param name="timing">The round loop's pacing.</param>
-/// <param name="clock">Source of the current time for the turn deadline.</param>
-/// <param name="events">Sends the round deltas to the battle's watchers.</param>
+/// <param name="clock">Source of the current time for the turn deadline and observer expiry.</param>
 /// <param name="snapshots">Stores the completed battle in the cold store.</param>
 /// <param name="playerStats">Counts a decided battle for its players.</param>
-/// <param name="logger">Logs a failed hand-over to the cold store.</param>
+/// <param name="logger">Logs hand-over and observer failures.</param>
 // Pinned to the name Orleans would derive anyway: the grain type is part
 // of every stored state and reminder key, so a class rename must not
 // change it.
@@ -44,7 +44,6 @@ internal sealed class LiveBattleGrain(
     ICatalogQueryService catalog,
     IOptions<BattleTimingOptions> timing,
     TimeProvider clock,
-    BattleEventPublisher events,
     BattleSnapshotWriteRepository snapshots,
     IPlayerStatsService playerStats,
     ILogger<LiveBattleGrain> logger)
@@ -61,6 +60,8 @@ internal sealed class LiveBattleGrain(
     // early and was ignored. For a battle with only bots left it is
     // the longest the battle stands still after a crash.
     private static readonly TimeSpan ReminderPeriod = TimeSpan.FromMinutes(1);
+
+    private readonly Dictionary<IBattleObserver, DateTimeOffset> _observers = [];
 
     private IGrainTimer? _botLoop;
 
@@ -136,7 +137,7 @@ internal sealed class LiveBattleGrain(
 
         await AddParticipantAsync(participant, await ResolveTeamAsync(participant));
         await BeginAsync();
-        await events.PublishStartedAsync(BattleResponse.From(Snapshot()));
+        await NotifyStartedAsync(Snapshot());
     }
 
     /// <inheritdoc />
@@ -159,6 +160,29 @@ internal sealed class LiveBattleGrain(
 
     /// <inheritdoc />
     public Task<BattleState> GetStateAsync() => Task.FromResult(Snapshot());
+
+    /// <inheritdoc />
+    public Task<BattleState> SubscribeAsync(IBattleObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+
+        PruneExpiredObservers();
+        if (Battle.Status is BattleStatus.WaitingForPlayers or BattleStatus.InProgress)
+        {
+            _observers[observer] = clock.GetUtcNow() + timing.Value.ObserverExpiry;
+        }
+
+        return Task.FromResult(Snapshot());
+    }
+
+    /// <inheritdoc />
+    public Task UnsubscribeAsync(IBattleObserver observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+
+        _observers.Remove(observer);
+        return Task.CompletedTask;
+    }
 
     /// <summary>
     /// A deadline passed. While waiting for players, nobody joined and
@@ -205,7 +229,8 @@ internal sealed class LiveBattleGrain(
             Battle.Status = BattleStatus.Completed;
             await ScheduleNextRoundAsync();
             await state.WriteStateAsync();
-            await PublishAsync(Battle.Round, []);
+            await NotifyRoundResolvedAsync(Battle.Round, []);
+            _observers.Clear();
             await HandOverAsync();
             return;
         }
@@ -392,7 +417,7 @@ internal sealed class LiveBattleGrain(
     private async Task PlayRoundAsync()
     {
         var round = Battle.Round;
-        List<RoundEventDto> roundEvents;
+        ImmutableArray<RoundEventSnapshot> roundEvents;
         try
         {
             roundEvents = await ResolveRoundAsync();
@@ -412,10 +437,11 @@ internal sealed class LiveBattleGrain(
             throw;
         }
 
-        await PublishAsync(round, roundEvents);
+        await NotifyRoundResolvedAsync(round, roundEvents);
 
         if (Battle.Status == BattleStatus.Completed)
         {
+            _observers.Clear();
             await HandOverAsync();
         }
     }
@@ -515,15 +541,81 @@ internal sealed class LiveBattleGrain(
                 [.. humans.Where(id => id != winnerId)]);
     }
 
-    private Task PublishAsync(int round, IReadOnlyList<RoundEventDto> roundEvents) =>
-        events.PublishAsync(new BattleEventDto(
+    private Task NotifyRoundResolvedAsync(int round, ImmutableArray<RoundEventSnapshot> roundEvents) =>
+        NotifyObserversAsync(observer => observer.OnRoundResolvedAsync(new BattleRoundDelta(
             this.GetPrimaryKey(),
             round,
             Battle.Status,
             Battle.WinnerId,
             Battle.TurnDeadline,
             roundEvents,
-            BattleResponse.From(Snapshot()).Combatants));
+            Snapshot().Combatants)));
+
+    private Task NotifyStartedAsync(BattleState snapshot) =>
+        NotifyObserversAsync(observer => observer.OnBattleStartedAsync(snapshot));
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A failing observer must not break the round or block other observers; it is logged and dropped.")]
+    private async Task NotifyObserversAsync(Func<IBattleObserver, Task> notify)
+    {
+        PruneExpiredObservers();
+        if (_observers.Count == 0)
+        {
+            return;
+        }
+
+        List<IBattleObserver>? broken = null;
+        foreach (var observer in _observers.Keys)
+        {
+            try
+            {
+                await notify(observer);
+            }
+            catch (Exception exception)
+            {
+                Log.ObserverNotificationFailed(logger, exception, this.GetPrimaryKey());
+                broken ??= [];
+                broken.Add(observer);
+            }
+        }
+
+        if (broken is not null)
+        {
+            foreach (var observer in broken)
+            {
+                _observers.Remove(observer);
+            }
+        }
+    }
+
+    private void PruneExpiredObservers()
+    {
+        if (_observers.Count == 0)
+        {
+            return;
+        }
+
+        var now = clock.GetUtcNow();
+        List<IBattleObserver>? expired = null;
+        foreach (var (observer, expiresAt) in _observers)
+        {
+            if (now >= expiresAt)
+            {
+                expired ??= [];
+                expired.Add(observer);
+            }
+        }
+
+        if (expired is not null)
+        {
+            foreach (var observer in expired)
+            {
+                _observers.Remove(observer);
+            }
+        }
+    }
 
     /// <summary>
     /// Lets the combat rules resolve the pending actions, tells each
@@ -534,7 +626,7 @@ internal sealed class LiveBattleGrain(
     /// yet, and telling a monster the same value again is harmless.
     /// </summary>
     /// <returns>What happened, in resolution order.</returns>
-    private async Task<List<RoundEventDto>> ResolveRoundAsync()
+    private async Task<ImmutableArray<RoundEventSnapshot>> ResolveRoundAsync()
     {
         var result = RoundResolver.Resolve(Fighters(), [.. Battle.PendingActions.Values.Select(ToRoundAction)]);
 
@@ -562,16 +654,35 @@ internal sealed class LiveBattleGrain(
 
         return
         [
-            .. result.Events.Select(roundEvent => new RoundEventDto(
-                roundEvent.Kind,
+            .. result.Events.Select(roundEvent => new RoundEventSnapshot(
+                roundEvent.Kind switch
+                {
+                    RoundEventKind.Ability => RoundEventType.Ability,
+                    RoundEventKind.Burn => RoundEventType.Burn,
+                    _ => throw new InvalidOperationException($"Unknown round event kind '{roundEvent.Kind}'."),
+                },
                 roundEvent.ActorSlot,
                 roundEvent.TargetSlot,
                 roundEvent.AbilityId,
                 roundEvent.Damage,
                 roundEvent.Healing,
                 roundEvent.TargetHitPoints,
-                roundEvent.Effectiveness,
-                roundEvent.Effect)),
+                roundEvent.Effectiveness switch
+                {
+                    Effectiveness.Weak => AttackEffectiveness.Weak,
+                    Effectiveness.Normal => AttackEffectiveness.Normal,
+                    Effectiveness.Strong => AttackEffectiveness.Strong,
+                    _ => throw new InvalidOperationException($"Unknown effectiveness '{roundEvent.Effectiveness}'."),
+                },
+                roundEvent.Effect switch
+                {
+                    AbilityEffect.None => RoundEffect.None,
+                    AbilityEffect.Burn => RoundEffect.Burn,
+                    AbilityEffect.Guard => RoundEffect.Guard,
+                    AbilityEffect.Slow => RoundEffect.Slow,
+                    AbilityEffect.Heal => RoundEffect.Heal,
+                    _ => throw new InvalidOperationException($"Unknown ability effect '{roundEvent.Effect}'."),
+                })),
         ];
     }
 

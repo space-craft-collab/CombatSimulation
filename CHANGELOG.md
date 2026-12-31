@@ -46,6 +46,15 @@ this file's history ([Phases 0–3][full-changelog],
 - CI builds the backend's image and the frontend's runtime image
   on every push, without publishing them. Dependabot keeps the
   .NET images up to date.
+- Orleans grain-observer backplane ([ADR-0014](docs/adr/0014-orleans-backplane.md)):
+  each silo runs a `BattleRelay` that subscribes to watched
+  battle grains as an `IBattleObserver`, forwards round deltas
+  and open-battle starts to its own SignalR groups, unsubscribes
+  when the last local watcher leaves or disconnects, and renews
+  subscriptions every 10 s (45 s grain expiry). Renewals close
+  missed-round gaps after a silo crash and deliver the final
+  state from SQL when the grain already handed over. Covered by
+  serialization, renewal/SQL-fallback, and two-silo crash tests.
 
 #### Changed
 - The silo's service id is `orleans-monster-arena` on Table

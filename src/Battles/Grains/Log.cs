@@ -16,4 +16,9 @@ internal static partial class Log
         Level = LogLevel.Warning,
         Message = "Battle {BattleId} is in the cold store, but clearing its hot state failed; its rows stay behind")]
     public static partial void ClearFailed(ILogger logger, Exception exception, Guid battleId);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Notifying an observer of battle {BattleId} failed; dropping the observer")]
+    public static partial void ObserverNotificationFailed(ILogger logger, Exception exception, Guid battleId);
 }
