@@ -58,6 +58,10 @@ this file's history ([Phases 0–3][full-changelog],
   placed on the silo that is to crash. It failed now and then,
   since a silo that has just joined is active before the others
   place grains on it.
+- Laptop and desktop viewports now use multi-column layouts: a
+  two-column battle cockpit, a sticky team sidebar aligned with
+  the monster grid on arena pages, and a two-column player
+  dashboard, while keeping phone layouts intact.
 
 #### Decided
 - [ADR-0014](docs/adr/0014-orleans-backplane.md) (Proposed):
