@@ -90,6 +90,7 @@
   .node h3 { margin: 0 0 4px; font-size: .92rem; display: flex; align-items: center; gap: 6px; }
   .node ul { margin: 4px 0 0; padding-left: 18px; font-size: .82rem; color: var(--muted); }
   .node ul li { margin: 1px 0; }
+  .node code { font-size: .78rem; background: #f0f2f6; padding: 1px 5px; border-radius: 5px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
   .dot.ram  { background: var(--ram); }
   .dot.hot  { background: var(--hot); }
@@ -204,22 +205,23 @@
       <div class="node h" id="n-ram">
         <h3><span class="dot ram"></span> Grain state in RAM</h3>
         <ul>
-          <li>Round number, whose turn</li>
-          <li>Each monster: HP, buffs, cooldowns</li>
+          <li>Round number, pending moves, turn deadline</li>
+          <li>Each monster: HP, cooldowns, status effects</li>
+          <li>Active <code>IBattleObserver</code> subscriptions (in-memory, renewed every 10 s)</li>
           <li>Single-threaded per grain — no races</li>
         </ul>
       </div>
 
       <div class="loop">
-        <span class="arrow">⟳</span> saved every round / reload on reactivation
+        <span class="arrow">⟳</span> saved every round / reloaded on reactivation or silo failover
       </div>
 
       <div class="node h" id="n-table">
         <h3><span class="dot hot"></span> Azure Table Storage</h3>
         <ul>
           <li>Persisted grain state (crash safety net)</li>
-          <li>Cluster membership (from Phase 5)</li>
-          <li>Reminders (durable turn timers)</li>
+          <li>Cluster membership (multi-silo discovery)</li>
+          <li>Reminders (join/turn deadlines &amp; bot-only crash wake-up)</li>
           <li>NoSQL key-value · cheap · no schema</li>
         </ul>
       </div>
@@ -243,7 +245,7 @@
       <div class="node c" id="n-catalog">
         <h3><span class="dot cold"></span> Catalog masters</h3>
         <ul>
-          <li>Monster definitions, stats, move sets</li>
+          <li>Monster species, elements, stats, abilities</li>
           <li>Arenas</li>
           <li>Read often, change rarely</li>
         </ul>
@@ -253,7 +255,7 @@
         <h3><span class="dot cold"></span> Players</h3>
         <ul>
           <li>Accounts &amp; identity (from Phase 6)</li>
-          <li>Win / loss records</li>
+          <li>Win / loss records (humans only; bots excluded)</li>
         </ul>
       </div>
 
@@ -262,6 +264,7 @@
         <ul>
           <li>Final result of a finished battle</li>
           <li>Feeds each player's battle history</li>
+          <li>Fallback for <code>GET /battles/{id}</code> and <code>BattleRelay</code> once hot state is cleared</li>
         </ul>
       </div>
     </div>
@@ -286,19 +289,19 @@
   // Battle lifecycle steps. Each step lights up nodes + sets a caption.
   const steps = [
     {
-      label: "<b>1. Created.</b> A LiveBattleGrain spins up. Its state lives in RAM.",
+      label: "<b>1. Created.</b> A LiveBattleGrain spins up on a cluster silo. Its state lives in RAM.",
       on: ["n-ram"]
     },
     {
-      label: "<b>2. In progress.</b> Rounds tick in RAM — HP, buffs, turn order mutate fast.",
+      label: "<b>2. In progress.</b> Rounds resolve in RAM — HP, cooldowns, status effects and turn order update fast.",
       on: ["n-ram"]
     },
     {
-      label: "<b>3. Saved every round.</b> The grain writes its state to Table Storage after each round. Survives a silo restart.",
+      label: "<b>3. Saved every round.</b> The grain writes its state to Table Storage after each round, then notifies subscribed BattleRelay observers across silos. Survives a silo crash.",
       on: ["n-ram", "n-table"]
     },
     {
-      label: "<b>4. Completed.</b> The battle ends. Time to make a permanent record.",
+      label: "<b>4. Completed.</b> The battle ends. The final delta goes to observers; time to make a permanent record.",
       on: ["n-ram"]
     },
     {
@@ -310,7 +313,7 @@
       on: ["n-snapshot"]
     },
     {
-      label: "<b>7. Clear &amp; deactivate.</b> The grain counts the result for the players, deletes its hot state and unloads. Record lives on in SQL.",
+      label: "<b>7. Clear &amp; deactivate.</b> The grain records human W/L stats, clears its hot state and monster grains, and unloads. Record lives on in SQL (and serves late viewers).",
       on: ["n-snapshot", "n-players"]
     }
   ];

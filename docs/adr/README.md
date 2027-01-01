@@ -31,11 +31,12 @@ Interactive HTML diagrams live in [`../diagrams/`](../diagrams/):
 
 - [`hot-cold-storage.html`](../diagrams/hot-cold-storage.html) —
   battle lifecycle across the hot (Orleans/Table Storage) and cold
-  (EF Core/Azure SQL) paths (ADR-0003, ADR-0007).
+  (EF Core/Azure SQL) paths (ADR-0003, ADR-0007, ADR-0014).
 - [`project-dependencies.html`](../diagrams/project-dependencies.html) —
-  project reference graph (one project per module, with the
-  `Battles.Grains.Abstractions` split), plus a battle data-flow
-  walkthrough (ADR-0005, ADR-0008, ADR-0009).
+  project reference graph (frontend + one project per backend
+  module, with the `Battles.Grains.Abstractions` split), plus a
+  battle data-flow walkthrough (ADR-0004, ADR-0005, ADR-0008,
+  ADR-0009, ADR-0014).
 
 ## Conventions
 

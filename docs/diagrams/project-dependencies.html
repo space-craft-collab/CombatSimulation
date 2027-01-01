@@ -6,6 +6,7 @@
 <title>Orleans Monster Arena — Project Dependencies &amp; Data Flow</title>
 <style>
   :root {
+    --frontend:  #0d9488;
     --catalog:   #2f80ed;
     --battles:   #ff6b35;
     --players:   #27ae60;
@@ -74,12 +75,13 @@
   .node .refs { font-size: .68rem; color: var(--muted); margin-top: 6px; }
   .node .refs b { color: var(--ink); font-weight: 600; }
 
-  .n-catalog { border-left-color: var(--catalog); }
-  .n-battles { border-left-color: var(--battles); }
-  .n-players { border-left-color: var(--players); }
-  .n-shared  { border-left-color: var(--shared); }
-  .n-orleans { border-left-color: var(--orleans); }
-  .n-host    { border-left-color: var(--host); }
+  .n-frontend { border-left-color: var(--frontend); }
+  .n-catalog  { border-left-color: var(--catalog); }
+  .n-battles  { border-left-color: var(--battles); }
+  .n-players  { border-left-color: var(--players); }
+  .n-shared   { border-left-color: var(--shared); }
+  .n-orleans  { border-left-color: var(--orleans); }
+  .n-host     { border-left-color: var(--host); }
 
   .pill {
     display: inline-block; font-size: .62rem; font-weight: 700;
@@ -145,12 +147,12 @@
 <div class="wrap">
   <h1>🧩 Project Dependencies &amp; Data Flow</h1>
   <p class="sub">
-    The modular monolith with grain interfaces extracted into
-    <b>Battles.Grains.Abstractions</b>. Each module is a single
-    project with <code>Domain/</code> · <code>Features/</code> ·
-    <code>Infrastructure/</code> folders (ADR-0009). Arrows of
-    dependency point <i>downward</i> — every project references the
-    ones below it.
+    The modular monolith with grain and observer interfaces extracted into
+    <b>Battles.Grains.Abstractions</b>, plus the SvelteKit frontend.
+    Each backend module is a single project with <code>Domain/</code> ·
+    <code>Features/</code> · <code>Infrastructure/</code> folders
+    (ADR-0009). Within the .NET solution, project references point
+    <i>downward</i> — every project references the ones below it.
   </p>
 
   <!-- ============ DIAGRAM 1: DEPENDENCY GRAPH ============ -->
@@ -168,12 +170,24 @@
   <div class="graph" id="graph">
 
     <div class="tier">
+      <div class="tier-name">Frontend</div>
+      <div class="tier-row">
+        <div class="node n-frontend">
+          <h3>frontend <span class="pill clean">no Orleans</span></h3>
+          <div class="purpose">Browser UI: arena browser, team picker, live battle stage and player dashboard (ADR-0004).</div>
+          <div class="role">SvelteKit + Svelte 5 runes · <code>adapter-node</code> container · Kiota client from <code>docs/api/openapi.json</code></div>
+          <div class="refs">calls <b>AppHost</b> over HTTP + SignalR (<code>/hubs/battles</code>) — separate Node process, no .NET ref</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tier">
       <div class="tier-name">Host</div>
       <div class="tier-row">
         <div class="node n-host touches-orleans">
           <h3>AppHost <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">Starts everything in one process: web API, SignalR and the Orleans silo.</div>
-          <div class="role">Composition root · <code>UseOrleans()</code> · maps every module's endpoints</div>
+          <div class="purpose">Starts the backend in one process: web API, SignalR and the co-hosted Orleans silo.</div>
+          <div class="role">Composition root · <code>UseOrleans()</code> · Table Storage clustering, state &amp; reminders · maps every module's endpoints</div>
           <div class="refs">refs <b>every module project</b>, Shared.Infrastructure, Battles.Grains.Abstractions</div>
         </div>
       </div>
@@ -190,9 +204,9 @@
         </div>
         <div class="node n-battles touches-orleans">
           <h3>Battles <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">Runs battles round by round and archives the result.</div>
-          <div class="role"><code>Domain/</code> · <code>Features/</code> · <code>Infrastructure/</code> · <code>Grains/</code> — round rules, grain impls, snapshot writer</div>
-          <div class="refs">refs <b>Catalog.Contracts</b>, <b>Players.Contracts</b>, Battles.Contracts, Battles.Grains.Abstractions, Shared.Kernel, Shared.Infrastructure + <b>Microsoft.Orleans.Runtime</b></div>
+          <div class="purpose">Runs battles round by round, relays live updates across silos and archives the result.</div>
+          <div class="role"><code>Domain/</code> · <code>Features/</code> · <code>Infrastructure/</code> · <code>Grains/</code> — round rules, grain impls, SignalR observer relay (ADR-0014), snapshot writer</div>
+          <div class="refs">refs <b>Catalog.Contracts</b>, <b>Players.Contracts</b>, Battles.Contracts, Battles.Grains.Abstractions, Shared.Kernel, Shared.Infrastructure + <b>Microsoft.Orleans.Runtime</b> &amp; <b>Reminders</b></div>
         </div>
         <div class="node n-players">
           <h3>Players</h3>
@@ -218,8 +232,8 @@
         </div>
         <div class="node n-orleans touches-orleans">
           <h3>Battles.Grains.Abstractions <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">The contracts of the battle grains: arena, live battle, monster.</div>
-          <div class="role">Grain interfaces + <code>[GenerateSerializer]</code> DTOs, e.g. <code>ILiveBattleGrain</code></div>
+          <div class="purpose">The contracts of the battle grains and the cross-silo observer relay.</div>
+          <div class="role">Grain &amp; observer interfaces + <code>[GenerateSerializer]</code> DTOs, e.g. <code>ILiveBattleGrain</code>, <code>IBattleObserver</code></div>
           <div class="refs">refs <b>Microsoft.Orleans.Sdk</b> only</div>
         </div>
         <div class="node n-players">
@@ -241,7 +255,7 @@
         <div class="node n-shared">
           <h3>Shared.Infrastructure <span class="pill clean">no Orleans</span></h3>
           <div class="purpose">Shared wiring for logging, tracing and EF Core.</div>
-          <div class="role">EF/NLog/OTEL wiring helpers</div>
+          <div class="role">EF Core, NLog, OTEL wiring &amp; database health-check helpers</div>
         </div>
       </div>
     </div>
@@ -249,6 +263,7 @@
   </div>
 
   <div class="legend">
+    <span><span class="swatch" style="background:var(--frontend)"></span> Frontend</span>
     <span><span class="swatch" style="background:var(--catalog)"></span> Catalog</span>
     <span><span class="swatch" style="background:var(--battles)"></span> Battles</span>
     <span><span class="swatch" style="background:var(--players)"></span> Players</span>
@@ -257,12 +272,13 @@
   </div>
 
   <div class="note">
-    💡 <b>Why extract the grain interfaces?</b> A grain interface must inherit
+    💡 <b>Why extract the grain &amp; observer interfaces?</b> A grain interface must inherit
     an Orleans key marker (<code>IGrainWithGuidKey</code> or
-    <code>IGrainWithStringKey</code>) and its DTOs need <code>[GenerateSerializer]</code> —
-    both pull in <code>Microsoft.Orleans.Sdk</code>. Press the highlight button: the Orleans
-    dependency only reaches <b>Battles.* + the host</b>. Catalog and Players never see an
-    Orleans type, which keeps ADR-0002's promise intact.
+    <code>IGrainWithStringKey</code>), an observer inherits <code>IGrainObserver</code>,
+    and their DTOs need <code>[GenerateSerializer]</code> — all pull in
+    <code>Microsoft.Orleans.Sdk</code>. Press the highlight button: the Orleans
+    dependency only reaches <b>Battles.* + the host</b>. The frontend, Catalog and Players
+    never see an Orleans type, which keeps ADR-0002's promise intact.
   </div>
 
   <!-- ============ DIAGRAM 2: DATA FLOW ============ -->
@@ -271,8 +287,10 @@
 
   <div class="controls">
     <button class="primary" id="play">▶ Play one round → completion</button>
+    <button id="prev" disabled>‹ Prev</button>
+    <button id="next">Next ›</button>
     <button id="reset">↺ Reset</button>
-    <span class="step-label" id="flowLabel">Idle — press play.</span>
+    <span class="step-label" id="flowLabel">Idle — press Next or Play. (Use ← / → keys too.)</span>
   </div>
 
   <div class="flow" id="flow">
@@ -281,7 +299,7 @@
       <div>
         <div class="where" style="color:var(--battles)">Battles · Features/ endpoint</div>
         <h3>Client submits an action</h3>
-        <p>A feature-local Minimal API endpoint (mapped by the host) resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> and calls it.</p>
+        <p>The SvelteKit frontend calls a Minimal API endpoint (mapped by the host), which resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> — Orleans routes the call to whichever silo hosts the grain.</p>
       </div>
     </div>
     <div class="flowstep" data-i="1">
@@ -289,31 +307,31 @@
       <div>
         <div class="where" style="color:var(--battles)">Battles · Grains/ folder</div>
         <h3>Grain wakes (state in RAM)</h3>
-        <p>Single-threaded, FIFO — one action = one message. The grain stores its state after every round — in Azure Table Storage when a connection string is set, in memory otherwise.</p>
+        <p>Single-threaded, FIFO — one action = one message. The grain persists its state after every human move and every round — in Azure Table Storage when configured, in memory otherwise.</p>
       </div>
     </div>
     <div class="flowstep" data-i="2">
       <div class="num">3</div>
       <div>
         <div class="where" style="color:var(--catalog)">Catalog (via Catalog.Contracts)</div>
-        <h3>Reads monster stats</h3>
-        <p>Grain calls <code>ICatalogQueryService</code> through DI. A plain interface — no Orleans type crosses into Catalog.</p>
+        <h3>Reads monster stats (on start / join)</h3>
+        <p>When a participant enters the battle, the grain calls <code>ICatalogQueryService</code> through DI for species stats and abilities. A plain interface — no Orleans type crosses into Catalog.</p>
       </div>
     </div>
     <div class="flowstep" data-i="3">
       <div class="num">4</div>
       <div>
         <div class="where" style="color:var(--battles)">Battles · Domain/ folder</div>
-        <h3>Resolves the round</h3>
-        <p>Pure domain rules apply damage, buffs, turn order. Returns a <code>BattleEventDto</code> delta.</p>
+        <h3>Resolves the round &amp; saves state</h3>
+        <p>Pure domain rules (<code>RoundResolver</code>) apply turn order, elements, abilities, cooldowns and status effects, returning a <code>RoundResult</code>. The grain writes the new state to Table Storage before notifying watchers.</p>
       </div>
     </div>
     <div class="flowstep" data-i="4">
       <div class="num">5</div>
       <div>
-        <div class="where" style="color:var(--host)">SignalR → client</div>
-        <h3>Broadcasts the delta</h3>
-        <p>The round delta streams back to the live view. Then the grain waits for the next action (or a Reminder/Timer fires).</p>
+        <div class="where" style="color:var(--orleans)">Battles · Features/WatchBattle/ → SignalR (ADR-0014)</div>
+        <h3>Relays the delta across silos</h3>
+        <p>The grain notifies subscribed <code>IBattleObserver</code>s with a one-way <code>BattleRoundDelta</code>. Each silo's <code>BattleRelay</code> maps it to a <code>BattleEventDto</code> and pushes it to its local SignalR <code>BattleHub</code> group — renewing subscriptions every 10 s to catch up after a silo crash (or reading SQL if the battle already ended). Meanwhile the grain waits for the next move, guarded by a Reminder (or a Timer for bot-only rounds).</p>
       </div>
     </div>
     <div class="flowstep" data-i="5">
@@ -329,7 +347,7 @@
       <div>
         <div class="where" style="color:var(--players)">Players (via Players.Contracts)</div>
         <h3>Updates W/L, clears, deactivates</h3>
-        <p>Grain calls <code>IPlayerStatsService</code> — again a plain interface, no Orleans leak — then clears its hot state and unloads.</p>
+        <p>Grain calls <code>IPlayerStatsService</code> — again a plain interface, no Orleans leak — for human sides, clears its hot state and monster grains, and deactivates.</p>
       </div>
     </div>
   </div>
@@ -355,24 +373,52 @@
   const steps = Array.from(flow.querySelectorAll(".flowstep"));
   const flowLabel = document.getElementById("flowLabel");
   const playBtn = document.getElementById("play");
-  const STEP_MS = 2400;
-  let timer = null, i = 0;
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const STEP_MS = 2800;
+  let timer = null, current = -1;
 
   const clearActive = () => steps.forEach(s => s.classList.remove("active"));
 
+  function syncNav() {
+    prevBtn.disabled = current <= 0;
+    nextBtn.disabled = current >= steps.length - 1;
+  }
+
+  function render(idx) {
+    clearActive();
+    steps[idx].classList.add("active");
+    flowLabel.innerHTML = "<span style='opacity:.5'>Step " + (idx + 1) + " / " + steps.length + "</span>";
+  }
+
+  function goTo(idx) {
+    stop();
+    current = Math.max(0, Math.min(steps.length - 1, idx));
+    flow.classList.add("playing");
+    render(current);
+    syncNav();
+  }
+
+  function next() { goTo(current + 1); }
+  function prev() { goTo(current - 1); }
+
   function play() {
-    stop(); i = 0; flow.classList.add("playing");
+    stop();
+    current = -1;
+    flow.classList.add("playing");
     playBtn.textContent = "⏸ Playing…";
     const tick = () => {
-      if (i >= steps.length) {
-        stop(); clearActive();
-        flowLabel.innerHTML = "<b>Done.</b> Battle archived in Azure SQL. Reset or play again.";
+      current++;
+      if (current >= steps.length) {
+        stop();
+        clearActive();
+        current = steps.length - 1;
+        flowLabel.innerHTML = "<b>Done.</b> Battle archived in Azure SQL. Reset, Prev, or play again.";
+        syncNav();
         return;
       }
-      clearActive();
-      steps[i].classList.add("active");
-      flowLabel.innerHTML = "<span style='opacity:.5'>Step " + (i+1) + " / " + steps.length + "</span>";
-      i++;
+      render(current);
+      syncNav();
       timer = setTimeout(tick, STEP_MS);
     };
     tick();
@@ -383,10 +429,25 @@
     flow.classList.remove("playing");
     playBtn.textContent = "▶ Play one round → completion";
   }
-  function reset() { stop(); clearActive(); i = 0; flowLabel.textContent = "Idle — press play."; }
+  function reset() {
+    stop();
+    clearActive();
+    current = -1;
+    flowLabel.textContent = "Idle — press Next or Play. (Use ← / → keys too.)";
+    syncNav();
+  }
 
   playBtn.addEventListener("click", () => { timer ? stop() : play(); });
+  nextBtn.addEventListener("click", next);
+  prevBtn.addEventListener("click", prev);
   document.getElementById("reset").addEventListener("click", reset);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+  });
+
+  syncNav();
 </script>
 </body>
 </html>
