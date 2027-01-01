@@ -541,15 +541,25 @@ internal sealed class LiveBattleGrain(
                 [.. humans.Where(id => id != winnerId)]);
     }
 
-    private Task NotifyRoundResolvedAsync(int round, ImmutableArray<RoundEventSnapshot> roundEvents) =>
-        NotifyObserversAsync(observer => observer.OnRoundResolvedAsync(new BattleRoundDelta(
+    private Task NotifyRoundResolvedAsync(int round, ImmutableArray<RoundEventSnapshot> roundEvents)
+    {
+        PruneExpiredObservers();
+        if (_observers.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        var delta = new BattleRoundDelta(
             this.GetPrimaryKey(),
             round,
             Battle.Status,
             Battle.WinnerId,
             Battle.TurnDeadline,
             roundEvents,
-            Snapshot().Combatants)));
+            Snapshot().Combatants);
+
+        return NotifyObserversAsync(observer => observer.OnRoundResolvedAsync(delta));
+    }
 
     private Task NotifyStartedAsync(BattleState snapshot) =>
         NotifyObserversAsync(observer => observer.OnBattleStartedAsync(snapshot));

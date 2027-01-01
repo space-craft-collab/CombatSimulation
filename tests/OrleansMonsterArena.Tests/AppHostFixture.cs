@@ -29,6 +29,11 @@ public sealed class AppHostFixture(SqlServerFixture sql) : IAsyncDisposable
     /// </summary>
     public static readonly TimeSpan TurnDeadline = TimeSpan.FromSeconds(2);
 
+    // Long enough that background renewal never fires during tests that
+    // invoke BattleRelay.RenewAllAsync directly; SiloCrashTests sets
+    // its own short interval.
+    private static readonly TimeSpan ObserverRenewal = TimeSpan.FromHours(1);
+
     /// <summary>
     /// The one origin the test hosts admit as the frontend's.
     /// </summary>
@@ -42,7 +47,7 @@ public sealed class AppHostFixture(SqlServerFixture sql) : IAsyncDisposable
     /// switch these tests onto Azurite.
     /// </summary>
     public WebApplicationFactory<Program> Factory { get; } =
-        CreateFactory(sql.ConnectionStringFor("AppHostTests"), string.Empty, TurnDeadline);
+        CreateFactory(sql.ConnectionStringFor("AppHostTests"), string.Empty, TurnDeadline, ObserverRenewal);
 
     /// <summary>
     /// Builds a test host with the round loop sped up and a bot that

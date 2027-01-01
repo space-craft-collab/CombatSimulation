@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Battles.Domain;
 using Battles.Features.GetBattle;
 using Battles.Grains.Abstractions;
 using Battles.Infrastructure;
@@ -16,9 +17,16 @@ namespace Battles.Features.WatchBattle;
 /// </summary>
 internal sealed class BattleRelay : IBattleObserver
 {
-    private readonly IGrainFactory _grains;
-    private readonly BattleSnapshotReadRepository _snapshots;
-    private readonly BattleEventPublisher _publisher;
+    // Bounds how many grain renewals run side by side so stalled calls
+    // to a dead silo cannot push healthy battles past ObserverExpiry
+    // without flooding the cluster on a large silo.
+    private const int MaxConcurrentRenewals = 8;
+
+    private readonly Func<Guid, IBattleObserver, Task<BattleState>> _subscribe;
+    private readonly Func<Guid, IBattleObserver, Task> _unsubscribe;
+    private readonly Func<Guid, CancellationToken, Task<BattleSnapshot?>> _findSnapshot;
+    private readonly Func<BattleEventDto, Task> _publishDelta;
+    private readonly Func<BattleResponse, Task> _publishStarted;
     private readonly ILogger<BattleRelay> _logger;
     private readonly Lazy<IBattleObserver> _observer;
 
@@ -38,13 +46,35 @@ internal sealed class BattleRelay : IBattleObserver
         BattleSnapshotReadRepository snapshots,
         BattleEventPublisher publisher,
         ILogger<BattleRelay> logger)
+        : this(
+            (battleId, observer) => grains.GetGrain<ILiveBattleGrain>(battleId).SubscribeAsync(observer),
+            (battleId, observer) => grains.GetGrain<ILiveBattleGrain>(battleId).UnsubscribeAsync(observer),
+            snapshots.FindAsync,
+            publisher.PublishAsync,
+            publisher.PublishStartedAsync,
+            grains.CreateObjectReference<IBattleObserver>,
+            logger)
     {
-        _grains = grains;
-        _snapshots = snapshots;
-        _publisher = publisher;
+    }
+
+    // Delegate seam for deterministic unit tests (ADR-0010).
+    internal BattleRelay(
+        Func<Guid, IBattleObserver, Task<BattleState>> subscribe,
+        Func<Guid, IBattleObserver, Task> unsubscribe,
+        Func<Guid, CancellationToken, Task<BattleSnapshot?>> findSnapshot,
+        Func<BattleEventDto, Task> publishDelta,
+        Func<BattleResponse, Task> publishStarted,
+        Func<IBattleObserver, IBattleObserver> createObserver,
+        ILogger<BattleRelay> logger)
+    {
+        _subscribe = subscribe;
+        _unsubscribe = unsubscribe;
+        _findSnapshot = findSnapshot;
+        _publishDelta = publishDelta;
+        _publishStarted = publishStarted;
         _logger = logger;
         _observer = new Lazy<IBattleObserver>(
-            () => _grains.CreateObjectReference<IBattleObserver>(this),
+            () => createObserver(this),
             LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
@@ -64,60 +94,62 @@ internal sealed class BattleRelay : IBattleObserver
         string connectionId,
         CancellationToken cancellationToken)
     {
-        WatchedBattle entry;
-        bool wasAlreadyWatched;
-        lock (_gate)
-        {
-            if (!_watched.TryGetValue(battleId, out entry!))
-            {
-                entry = new WatchedBattle();
-                _watched[battleId] = entry;
-                wasAlreadyWatched = false;
-            }
-            else
-            {
-                wasAlreadyWatched = entry.Connections.Count > 0;
-            }
-
-            entry.Connections.Add(connectionId);
-            if (!_connections.TryGetValue(connectionId, out var battles))
-            {
-                battles = [];
-                _connections[connectionId] = battles;
-            }
-
-            battles.Add(battleId);
-        }
-
-        return await entry.RunSerializedAsync(_gate, async () =>
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            bool removed;
+            WatchedBattle entry;
             lock (_gate)
             {
-                removed = entry.Removed;
+                if (!_watched.TryGetValue(battleId, out entry!))
+                {
+                    entry = new WatchedBattle();
+                    _watched[battleId] = entry;
+                }
+
+                entry.Connections.Add(connectionId);
+                if (!_connections.TryGetValue(connectionId, out var battles))
+                {
+                    battles = [];
+                    _connections[connectionId] = battles;
+                }
+
+                battles.Add(battleId);
             }
 
-            if (removed)
+            var (retry, response) = await entry.RunSerializedAsync(_gate, async () =>
             {
-                return await ReadCompletedOrCurrentAsync(battleId, cancellationToken);
-            }
+                lock (_gate)
+                {
+                    if (entry.Removed)
+                    {
+                        return (Retry: true, Response: (BattleResponse?)null);
+                    }
+                }
 
-            BattleState state;
-            try
-            {
-                state = await _grains.GetGrain<ILiveBattleGrain>(battleId).SubscribeAsync(_observer.Value);
-            }
-            catch
-            {
-                await DetachAndUnsubscribeIfEmptyAsync(battleId, entry, connectionId);
-                throw;
-            }
+                bool shouldUnsubscribe = false;
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    shouldUnsubscribe = true;
+                    var state = await _subscribe(battleId, _observer.Value);
+                    shouldUnsubscribe = state.Status is BattleStatus.WaitingForPlayers or BattleStatus.InProgress;
+                    var current = await HandleWatchSubscribeAsync(
+                        battleId, entry, connectionId, state, cancellationToken);
+                    return (Retry: false, Response: current);
+                }
+                catch
+                {
+                    await DetachAsync(battleId, entry, connectionId, unsubscribeIfEmpty: shouldUnsubscribe);
+                    throw;
+                }
+            });
 
-            return await HandleWatchSubscribeAsync(
-                battleId, entry, connectionId, wasAlreadyWatched, state, cancellationToken);
-        });
+            if (!retry)
+            {
+                return response;
+            }
+        }
     }
 
     /// <summary>
@@ -139,7 +171,9 @@ internal sealed class BattleRelay : IBattleObserver
             return;
         }
 
-        await entry.RunSerializedAsync(_gate, () => DetachAndUnsubscribeIfEmptyAsync(battleId, entry, connectionId));
+        await entry.RunSerializedAsync(
+            _gate,
+            () => DetachAsync(battleId, entry, connectionId, unsubscribeIfEmpty: true));
     }
 
     /// <summary>
@@ -183,11 +217,16 @@ internal sealed class BattleRelay : IBattleObserver
             snapshot = [.. _watched.Select(pair => (pair.Key, pair.Value))];
         }
 
-        foreach (var (battleId, entry) in snapshot)
+        var options = new ParallelOptions
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await RenewOneAsync(battleId, entry, cancellationToken);
-        }
+            MaxDegreeOfParallelism = MaxConcurrentRenewals,
+            CancellationToken = cancellationToken,
+        };
+
+        await Parallel.ForEachAsync(
+            snapshot,
+            options,
+            async (item, ct) => await RenewOneAsync(item.BattleId, item.Entry, ct));
     }
 
     /// <inheritdoc />
@@ -208,7 +247,7 @@ internal sealed class BattleRelay : IBattleObserver
             entry.TryAdvance(delta.Status, progressRound);
         }
 
-        return _publisher.PublishAsync(BattleEventDto.From(delta));
+        return _publishDelta(BattleEventDto.From(delta));
     }
 
     /// <inheritdoc />
@@ -226,20 +265,19 @@ internal sealed class BattleRelay : IBattleObserver
             entry.TryAdvance(battle.Status, battle.Round);
         }
 
-        return _publisher.PublishStartedAsync(BattleResponse.From(battle));
+        return _publishStarted(BattleResponse.From(battle));
     }
 
     private async Task<BattleResponse?> HandleWatchSubscribeAsync(
         Guid battleId,
         WatchedBattle entry,
         string connectionId,
-        bool wasAlreadyWatched,
         BattleState state,
         CancellationToken cancellationToken)
     {
         if (state.Status == BattleStatus.Created)
         {
-            var snapshot = await _snapshots.FindAsync(battleId, cancellationToken);
+            var snapshot = await _findSnapshot(battleId, cancellationToken);
             var response = snapshot is not null ? BattleResponse.From(snapshot) : null;
 
             bool notifyExisting = false;
@@ -248,7 +286,7 @@ internal sealed class BattleRelay : IBattleObserver
                 entry.Connections.Remove(connectionId);
                 RemoveConnectionIndexUnderGate(connectionId, battleId);
 
-                if (wasAlreadyWatched && response is not null && entry.Connections.Count > 0)
+                if (response is not null && entry.Connections.Count > 0)
                 {
                     notifyExisting = entry.TryAdvance(BattleStatus.Completed, response.Round);
                 }
@@ -258,7 +296,7 @@ internal sealed class BattleRelay : IBattleObserver
 
             if (notifyExisting && response is not null)
             {
-                await _publisher.PublishAsync(BattleEventDto.CatchUp(response));
+                await _publishDelta(BattleEventDto.CatchUp(response));
             }
 
             return response;
@@ -273,7 +311,7 @@ internal sealed class BattleRelay : IBattleObserver
                 entry.Connections.Remove(connectionId);
                 RemoveConnectionIndexUnderGate(connectionId, battleId);
 
-                if (wasAlreadyWatched && entry.Connections.Count > 0)
+                if (entry.Connections.Count > 0)
                 {
                     notifyExisting = entry.TryAdvance(BattleStatus.Completed, current.Round);
                 }
@@ -283,20 +321,27 @@ internal sealed class BattleRelay : IBattleObserver
 
             if (notifyExisting)
             {
-                await _publisher.PublishAsync(BattleEventDto.CatchUp(current));
+                await _publishDelta(BattleEventDto.CatchUp(current));
             }
 
             return current;
         }
 
-        await ReconcileLiveStateAsync(entry, current, allowCatchUp: wasAlreadyWatched);
+        bool hasOtherWatchers;
+        lock (_gate)
+        {
+            hasOtherWatchers = entry.Connections.Count > 1
+                || (entry.Connections.Count == 1 && !entry.Connections.Contains(connectionId));
+        }
+
+        await ReconcileLiveStateAsync(entry, current, allowCatchUp: hasOtherWatchers);
         return current;
     }
 
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "A failed renewal during a silo failover must be logged and retried on the next tick.")]
+        Justification = "A failed renewal during a silo failover or transient cold-store outage must be logged and retried on the next tick.")]
     private async Task RenewOneAsync(Guid battleId, WatchedBattle entry, CancellationToken cancellationToken) =>
         await entry.RunSerializedAsync(_gate, async () =>
         {
@@ -316,33 +361,31 @@ internal sealed class BattleRelay : IBattleObserver
                 }
             }
 
-            BattleState state;
             try
             {
-                state = await _grains.GetGrain<ILiveBattleGrain>(battleId).SubscribeAsync(_observer.Value);
+                var state = await _subscribe(battleId, _observer.Value);
+
+                if (state.Status == BattleStatus.Created)
+                {
+                    var snapshot = await _findSnapshot(battleId, cancellationToken);
+                    var completed = snapshot is not null ? BattleResponse.From(snapshot) : null;
+                    await DeliverFinalAndStopAsync(battleId, entry, completed);
+                    return;
+                }
+
+                var current = BattleResponse.From(state);
+                if (state.Status == BattleStatus.Completed)
+                {
+                    await DeliverFinalAndStopAsync(battleId, entry, current);
+                    return;
+                }
+
+                await ReconcileLiveStateAsync(entry, current, allowCatchUp: true);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 Log.RenewalFailed(_logger, exception, battleId);
-                return;
             }
-
-            if (state.Status == BattleStatus.Created)
-            {
-                var snapshot = await _snapshots.FindAsync(battleId, cancellationToken);
-                var completed = snapshot is not null ? BattleResponse.From(snapshot) : null;
-                await DeliverFinalAndStopAsync(battleId, entry, completed);
-                return;
-            }
-
-            var current = BattleResponse.From(state);
-            if (state.Status == BattleStatus.Completed)
-            {
-                await DeliverFinalAndStopAsync(battleId, entry, current);
-                return;
-            }
-
-            await ReconcileLiveStateAsync(entry, current, allowCatchUp: true);
         });
 
     private async Task DeliverFinalAndStopAsync(Guid battleId, WatchedBattle entry, BattleResponse? completed)
@@ -365,7 +408,7 @@ internal sealed class BattleRelay : IBattleObserver
 
         if (shouldPublish && completed is not null)
         {
-            await _publisher.PublishAsync(BattleEventDto.CatchUp(completed));
+            await _publishDelta(BattleEventDto.CatchUp(completed));
         }
     }
 
@@ -382,13 +425,18 @@ internal sealed class BattleRelay : IBattleObserver
                 return;
             }
 
-            if (!allowCatchUp || !entry.IsAhead(current.Status, current.Round))
+            if (!entry.IsAhead(current.Status, current.Round))
             {
                 return;
             }
 
             var previousStatus = entry.LastStatus;
             entry.TryAdvance(current.Status, current.Round);
+
+            if (!allowCatchUp)
+            {
+                return;
+            }
 
             if (previousStatus == BattleStatus.WaitingForPlayers && current.Status == BattleStatus.InProgress)
             {
@@ -402,17 +450,21 @@ internal sealed class BattleRelay : IBattleObserver
 
         if (sendStarted)
         {
-            await _publisher.PublishStartedAsync(current);
+            await _publishStarted(current);
         }
         else if (sendRoundCatchUp)
         {
-            await _publisher.PublishAsync(BattleEventDto.CatchUp(current));
+            await _publishDelta(BattleEventDto.CatchUp(current));
         }
     }
 
-    private async Task DetachAndUnsubscribeIfEmptyAsync(Guid battleId, WatchedBattle entry, string connectionId)
+    private async Task DetachAsync(
+        Guid battleId,
+        WatchedBattle entry,
+        string connectionId,
+        bool unsubscribeIfEmpty)
     {
-        bool empty;
+        bool shouldUnsubscribe;
         lock (_gate)
         {
             entry.Connections.Remove(connectionId);
@@ -423,10 +475,19 @@ internal sealed class BattleRelay : IBattleObserver
                 return;
             }
 
-            empty = true;
+            // Completed grains already cleared their observers and
+            // deactivated; skip the RPC so we do not wake them up.
+            if (!unsubscribeIfEmpty || (entry.HasState && entry.LastStatus == BattleStatus.Completed))
+            {
+                entry.Removed = true;
+                _watched.Remove(battleId);
+                return;
+            }
+
+            shouldUnsubscribe = true;
         }
 
-        if (empty)
+        if (shouldUnsubscribe)
         {
             await TryUnsubscribeAsync(battleId);
 
@@ -454,25 +515,12 @@ internal sealed class BattleRelay : IBattleObserver
 
         try
         {
-            await _grains.GetGrain<ILiveBattleGrain>(battleId).UnsubscribeAsync(_observer.Value);
+            await _unsubscribe(battleId, _observer.Value);
         }
         catch (Exception exception)
         {
             Log.UnsubscribeFailed(_logger, exception, battleId);
         }
-    }
-
-    private async Task<BattleResponse?> ReadCompletedOrCurrentAsync(Guid battleId, CancellationToken cancellationToken)
-    {
-        var state = await _grains.GetGrain<ILiveBattleGrain>(battleId).GetStateAsync();
-        if (state.Status != BattleStatus.Created)
-        {
-            return BattleResponse.From(state);
-        }
-
-        return await _snapshots.FindAsync(battleId, cancellationToken) is { } snapshot
-            ? BattleResponse.From(snapshot)
-            : null;
     }
 
     private void RemoveEntryUnderGate(Guid battleId, WatchedBattle entry)
