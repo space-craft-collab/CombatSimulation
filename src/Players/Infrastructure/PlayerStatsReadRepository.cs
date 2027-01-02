@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Players.Contracts;
 using Players.Domain;
 
 namespace Players.Infrastructure;
@@ -19,6 +20,18 @@ internal sealed class PlayerStatsReadRepository(IDbContextFactory<PlayersDbConte
     /// has no decided battle yet.</returns>
     public async Task<PlayerStats?> FindAsync(string playerId, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(playerId);
+
+        // Blank, overlong, or outer-whitespace ids can never exist in
+        // the store; reject them before hitting SQL Server so long
+        // inputs cannot bind as nvarchar(max) and force a table scan.
+        if (string.IsNullOrWhiteSpace(playerId)
+            || playerId.Length > PlayerIds.MaxLength
+            || PlayerIds.HasOuterWhitespace(playerId))
+        {
+            return null;
+        }
+
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
 
         var stats = await context.Stats

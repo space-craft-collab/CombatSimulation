@@ -72,6 +72,8 @@ public static class ModuleDatabaseExtensions
         string schema)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
 
         return options.UseSqlServer(connectionString, sql =>
             sql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, schema));

@@ -10,7 +10,7 @@ using Shared.Infrastructure.Telemetry;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddArenaLogging();
-builder.Services.AddArenaTelemetry(builder.Environment);
+builder.Services.AddArenaTelemetry(builder.Configuration, builder.Environment);
 
 // The silo shares this process with the web host (ADR-0002).
 // Clustering, grain storage and reminders follow the configuration:
