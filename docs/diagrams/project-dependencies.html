@@ -10,107 +10,272 @@
     --catalog:   #2f80ed;
     --battles:   #ff6b35;
     --players:   #27ae60;
-    --shared:    #6b7280;
+    --shared:    #64748b;
     --orleans:   #8b5cf6;
     --host:      #1c2433;
     --ink:       #1c2433;
-    --muted:     #6b7280;
+    --muted:     #64748b;
     --bg:        #f7f8fa;
     --card:      #ffffff;
-    --border:    #e3e7ee;
+    --border:    #e2e8f0;
+    --out-color: #2563eb;
+    --in-color:  #16a34a;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: var(--bg); color: var(--ink); line-height: 1.5;
-    padding: 24px 16px 60px;
+    padding: 24px 16px 64px;
   }
-  .wrap { max-width: 1040px; margin: 0 auto; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
   h1 { font-size: 1.5rem; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0 0 22px; font-size: .95rem; }
-  h2.section { font-size: 1.15rem; margin: 34px 0 4px; }
-  .section-sub { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  h2.section { font-size: 1.15rem; margin: 36px 0 4px; }
+  .section-sub { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
 
   .controls {
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px;
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
   }
   button {
-    font: inherit; font-weight: 600; cursor: pointer;
+    font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
     border: 1px solid var(--border); background: var(--card);
-    color: var(--ink); padding: 8px 16px; border-radius: 8px;
-    transition: background .15s, transform .05s;
+    color: var(--ink); padding: 7px 14px; border-radius: 8px;
+    transition: background .15s, border-color .15s, color .15s, transform .05s;
   }
-  button:hover { background: #f0f2f6; }
-  button:active { transform: translateY(1px); }
-  button.primary { background: var(--host); color: #fff; border-color: var(--host); }
-  button.primary:hover { background: #2c3850; }
-  .step-label { font-size: .9rem; color: var(--muted); flex: 1; min-width: 0; }
+  button:hover:not(:disabled) { background: #f1f5f9; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary, button.active-mode {
+    background: var(--host); color: #fff; border-color: var(--host);
+  }
+  button.primary:hover, button.active-mode:hover { background: #2c3850; }
+  button.mode-orleans.active-mode { background: var(--orleans); border-color: var(--orleans); }
+  button.mode-cross.active-mode { background: var(--battles); border-color: var(--battles); }
+  .ctrl-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: .84rem; font-weight: 600; color: var(--ink);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card);
+    user-select: none; transition: background .15s, border-color .15s;
+  }
+  .toggle:hover { background: #f1f5f9; }
+  .toggle input { margin: 0; accent-color: var(--host); cursor: pointer; }
+  .step-label { font-size: .88rem; color: var(--muted); flex: 1; min-width: 180px; }
   .step-label b { color: var(--ink); }
 
-  /* ---------- tiers (dependency graph) ---------- */
-  .tier {
-    display: grid; grid-template-columns: 110px 1fr; gap: 12px;
-    align-items: center; margin-bottom: 14px;
+  /* ---------- inspector bar ---------- */
+  .inspector {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px; margin-bottom: 14px;
+    font-size: .84rem; min-height: 92px;
+    display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center;
   }
-  .tier-name {
-    font-size: .72rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .04em; color: var(--muted); text-align: right;
+  .inspector-main { flex: 1 1 280px; }
+  .inspector-title { font-weight: 700; font-size: .92rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .inspector-desc { color: var(--muted); margin-top: 2px; }
+  .inspector-desc code, .inspector-meta code {
+    font-size: .78rem; background: #f1f5f9; padding: 1px 5px; border-radius: 5px; color: var(--ink);
   }
-  .tier-row { display: flex; flex-wrap: wrap; gap: 10px; }
-  @media (max-width: 720px) {
-    .tier { grid-template-columns: 1fr; gap: 4px; }
-    .tier-name { text-align: left; }
+  .inspector-lists {
+    display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: .8rem;
+  }
+  .dep-group { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .dep-label { font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+  .dep-label.out { color: var(--out-color); }
+  .dep-label.in  { color: var(--in-color); }
+  .dep-chip {
+    display: inline-block; font-size: .74rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: var(--ink);
+    border: 1px solid var(--border); cursor: pointer;
+  }
+  .dep-chip:hover { border-color: var(--ink); }
+  .dep-chip.out { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+  .dep-chip.in  { background: #f0fdf4; border-color: #86efac; color: #166534; }
+  .dep-none { color: var(--muted); font-style: italic; }
+
+  /* ---------- interactive arrow graph ---------- */
+  .graph-frame {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 18px 22px;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  .mobile-hint {
+    display: none; font-size: .75rem; color: var(--muted);
+    margin: 0 0 10px;
+  }
+  @media (max-width: 780px) {
+    .mobile-hint { display: block; }
   }
 
-  .node {
-    background: var(--card); border: 1px solid var(--border);
-    border-left-width: 4px; border-radius: 10px; padding: 10px 12px;
-    min-width: 150px; flex: 1 1 150px;
-    transition: box-shadow .2s, transform .15s, opacity .2s;
+  .canvas {
+    position: relative;
+    min-width: 760px;
+    padding: 6px 34px 10px 34px;
   }
-  .node h3 { margin: 0; font-size: .85rem; }
-  .node .purpose { font-size: .8rem; color: var(--ink); margin-top: 3px; }
-  .node .role { font-size: .74rem; color: var(--muted); margin-top: 2px; }
-  .node .refs { font-size: .68rem; color: var(--muted); margin-top: 6px; }
-  .node .refs b { color: var(--ink); font-weight: 600; }
+
+  .edges-svg {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 1;
+  }
+  .edges-svg path {
+    fill: none;
+    stroke-linecap: round;
+    transition: opacity .2s, stroke-width .2s, stroke .2s;
+  }
+  .edge-label-bg {
+    fill: #ffffff; stroke: #cbd5e1; stroke-width: 1;
+    transition: opacity .2s;
+  }
+  .edge-label-txt {
+    font-size: 10.5px; font-weight: 700; fill: #475569;
+    text-anchor: middle; dominant-baseline: central;
+    transition: opacity .2s, fill .2s;
+  }
+
+  /* tiers inside the canvas */
+  .row {
+    position: relative; z-index: 2;
+    display: grid; align-items: stretch;
+  }
+
+  .row-frontend {
+    grid-template-columns: minmax(260px, 370px);
+    justify-content: center;
+    margin-bottom: 46px;
+  }
+  .row-host {
+    grid-template-columns: minmax(290px, 410px);
+    justify-content: center;
+    margin-bottom: 54px;
+  }
+  .row-modules {
+    grid-template-columns: 1fr 1.25fr 1fr;
+    gap: 28px;
+    margin-bottom: 66px;
+  }
+  .row-contracts {
+    grid-template-columns: 1fr 1.25fr 1fr;
+    gap: 28px;
+    margin-bottom: 56px;
+  }
+  .battles-contracts-pair {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 16px;
+  }
+  .row-shared-infra {
+    grid-template-columns: minmax(260px, 340px);
+    justify-content: center;
+    margin-bottom: 46px;
+  }
+  .row-shared-kernel {
+    grid-template-columns: minmax(260px, 340px);
+    justify-content: center;
+  }
+
+  /* project nodes */
+  .node {
+    position: relative;
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    border-left-width: 4px;
+    border-radius: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    user-select: none;
+    transition: box-shadow .18s, transform .15s, opacity .2s, border-color .18s, background .18s;
+  }
+  .node:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .08);
+  }
+  .node h3 {
+    margin: 0; font-size: .84rem; line-height: 1.25;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-wrap: wrap;
+  }
+  .node .short {
+    font-size: .74rem; color: var(--muted); margin-top: 3px; line-height: 1.35;
+  }
+  .node .tag-row {
+    display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+  }
+  .tag {
+    font-size: .64rem; font-weight: 600; color: #475569;
+    background: #f1f5f9; padding: 1px 6px; border-radius: 5px;
+  }
 
   .n-frontend { border-left-color: var(--frontend); }
+  .n-host     { border-left-color: var(--host); }
   .n-catalog  { border-left-color: var(--catalog); }
   .n-battles  { border-left-color: var(--battles); }
   .n-players  { border-left-color: var(--players); }
-  .n-shared   { border-left-color: var(--shared); }
   .n-orleans  { border-left-color: var(--orleans); }
-  .n-host     { border-left-color: var(--host); }
+  .n-shared   { border-left-color: var(--shared); }
 
   .pill {
-    display: inline-block; font-size: .62rem; font-weight: 700;
-    padding: 2px 7px; border-radius: 999px; color: #fff;
-    vertical-align: middle; margin-left: 6px;
+    display: inline-block; font-size: .6rem; font-weight: 700;
+    padding: 2px 6px; border-radius: 999px; color: #fff;
+    letter-spacing: .02em;
   }
-  .pill.orleans { background: var(--orleans); }
-  .pill.clean   { background: var(--players); }
+  .pill.orleans  { background: var(--orleans); }
+  .pill.clean    { background: var(--players); }
+  .pill.frontend { background: var(--frontend); }
+  .pill.empty    { background: #94a3b8; }
 
-  /* highlight Orleans reach */
-  .graph.show-orleans .node { opacity: .32; filter: grayscale(.4); }
-  .graph.show-orleans .node.touches-orleans {
-    opacity: 1; filter: none;
-    box-shadow: 0 6px 22px rgba(139,92,246,.35);
+  /* focus & mode states */
+  .node.dimmed { opacity: .24; filter: grayscale(.35); }
+  .node.selected {
+    opacity: 1 !important; filter: none !important;
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px rgba(28, 36, 51, .16), 0 8px 22px rgba(15, 23, 42, .12);
+  }
+  .node.rel-out {
+    opacity: 1 !important; filter: none !important;
+    border-color: var(--out-color);
+    background: #f5f9ff;
+    box-shadow: 0 4px 16px rgba(37, 99, 235, .2);
+  }
+  .node.rel-in {
+    opacity: 1 !important; filter: none !important;
+    border-color: var(--in-color);
+    background: #f5fdf7;
+    box-shadow: 0 4px 16px rgba(22, 163, 74, .2);
+  }
+  .node.lit-orleans {
+    opacity: 1 !important; filter: none !important;
     border-color: var(--orleans);
+    box-shadow: 0 6px 20px rgba(139, 92, 246, .28);
+  }
+  .node.lit-cross {
+    opacity: 1 !important; filter: none !important;
+    border-color: var(--battles);
+    box-shadow: 0 6px 20px rgba(255, 107, 53, .26);
   }
 
   .legend {
-    display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px;
-    font-size: .8rem; color: var(--muted);
+    display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px;
+    font-size: .79rem; color: var(--muted); align-items: center;
   }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .line-swatch {
+    width: 22px; height: 0; display: inline-block;
+    border-top: 2.5px solid;
+  }
+  .line-swatch.dashed { border-top-style: dashed; }
 
   .note {
-    margin-top: 18px; padding: 12px 14px; border-radius: 10px;
+    margin-top: 16px; padding: 12px 14px; border-radius: 10px;
     background: #f3effe; border: 1px solid #d6c9f7; font-size: .82rem; color: #4b357e;
   }
   .note b { color: #36215e; }
+  .note code { font-size: .78rem; background: rgba(255,255,255,.65); padding: 1px 5px; border-radius: 5px; }
 
   /* ---------- data flow ---------- */
   .flow { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
@@ -138,155 +303,183 @@
     letter-spacing: .03em; color: var(--muted);
   }
   .flowstep p { margin: 4px 0 0; font-size: .82rem; color: var(--muted); }
-  .flowstep code { font-size: .78rem; background: #f0f2f6; padding: 1px 5px; border-radius: 5px; }
+  .flowstep code { font-size: .78rem; background: #f0f2f6; padding: 1px 5px; border-radius: 5px; color: var(--ink); }
 
   footer { margin-top: 30px; font-size: .75rem; color: var(--muted); text-align: center; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>🧩 Project Dependencies &amp; Data Flow</h1>
+  <h1>Project Dependencies &amp; Data Flow</h1>
   <p class="sub">
-    The modular monolith with grain and observer interfaces extracted into
-    <b>Battles.Grains.Abstractions</b>, plus the SvelteKit frontend.
-    Each backend module is a single project with <code>Domain/</code> ·
-    <code>Features/</code> · <code>Infrastructure/</code> folders
-    (ADR-0009). Within the .NET solution, project references point
-    <i>downward</i> — every project references the ones below it.
+    Modular monolith with three vertical module columns (<code>Catalog</code>, <code>Battles</code>, <code>Players</code>),
+    Orleans grain &amp; observer contracts isolated in <b>Battles.Grains.Abstractions</b>, and a separate SvelteKit frontend.
+    Every arrow points from a project to what it depends on.
   </p>
 
   <!-- ============ DIAGRAM 1: DEPENDENCY GRAPH ============ -->
-  <h2 class="section">1 · How the projects reference each other</h2>
+  <h2 class="section">1 · How the projects depend on each other</h2>
   <p class="section-sub">
-    Per-module <code>*.Contracts</code> stay plain POCO + interfaces (ADR-0005).
-    Only one tiny project carries the Orleans dependency.
+    Click any project to trace its exact incoming and outgoing references, or switch the lens below.
   </p>
 
-  <div class="controls">
-    <button class="primary" id="orleansBtn">💜 Highlight Orleans reach</button>
-    <span class="step-label" id="orleansLabel">Showing the full project graph.</span>
+  <div class="controls" id="modeControls">
+    <button class="active-mode" data-mode="overview">Overview</button>
+    <button class="mode-cross" data-mode="cross">Cross-module</button>
+    <button class="mode-orleans" data-mode="orleans">Orleans</button>
+    <span class="ctrl-sep" aria-hidden="true"></span>
+    <label class="toggle"><input type="checkbox" id="showShared" /> Show Shared links</label>
+    <button id="clearFocus" style="display:none">Clear selection</button>
   </div>
 
-  <div class="graph" id="graph">
-
-    <div class="tier">
-      <div class="tier-name">Frontend</div>
-      <div class="tier-row">
-        <div class="node n-frontend">
-          <h3>frontend <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">Browser UI: arena browser, team picker, live battle stage and player dashboard (ADR-0004).</div>
-          <div class="role">SvelteKit + Svelte 5 runes · <code>adapter-node</code> container · Kiota client from <code>docs/api/openapi.json</code></div>
-          <div class="refs">calls <b>AppHost</b> over HTTP + SignalR (<code>/hubs/battles</code>) — separate Node process, no .NET ref</div>
-        </div>
+  <div class="inspector" id="inspector">
+    <div class="inspector-main">
+      <div class="inspector-title">Click a project below</div>
+      <div class="inspector-desc">
+        Shows the core module &amp; contract dependencies. Toggle <b>Show Shared links</b> to include links to <code>Shared.*</code>, or click any project to trace all its references (blue = depends on, green = used by).
       </div>
     </div>
+  </div>
 
-    <div class="tier">
-      <div class="tier-name">Host</div>
-      <div class="tier-row">
-        <div class="node n-host touches-orleans">
+  <div class="graph-frame">
+    <div class="mobile-hint">Swipe sideways to pan the columns · Tap any project to trace its arrows.</div>
+    <div class="canvas" id="canvas">
+      <svg class="edges-svg" id="edgesSvg" aria-hidden="true">
+        <defs>
+          <marker id="arr-slate" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#475569" />
+          </marker>
+          <marker id="arr-faint" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+          </marker>
+          <marker id="arr-runtime" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#0d9488" />
+          </marker>
+          <marker id="arr-cross" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#ff6b35" />
+          </marker>
+          <marker id="arr-orleans" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#8b5cf6" />
+          </marker>
+          <marker id="arr-out" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#2563eb" />
+          </marker>
+          <marker id="arr-in" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+            <path d="M 0 1 L 9.5 5 L 0 9 z" fill="#16a34a" />
+          </marker>
+        </defs>
+        <g id="edgesLayer"></g>
+        <g id="labelsLayer"></g>
+      </svg>
+
+      <!-- Row 1: Frontend -->
+      <div class="row row-frontend">
+        <div class="node n-frontend" data-id="frontend" tabindex="0">
+          <h3>frontend <span class="pill frontend">SvelteKit</span></h3>
+          <div class="short">Arena browser, team picker, live stage &amp; player dashboard</div>
+          <div class="tag-row"><span class="tag">adapter-node</span><span class="tag">Kiota client</span><span class="tag">no .NET ref</span></div>
+        </div>
+      </div>
+
+      <!-- Row 2: Host -->
+      <div class="row row-host">
+        <div class="node n-host" data-id="apphost" tabindex="0">
           <h3>AppHost <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">Starts the backend in one process: web API, SignalR and the co-hosted Orleans silo.</div>
-          <div class="role">Composition root · <code>UseOrleans()</code> · Table Storage clustering, state &amp; reminders · maps every module's endpoints</div>
-          <div class="refs">refs <b>every module project</b>, Shared.Infrastructure, Battles.Grains.Abstractions</div>
+          <div class="short">Composition root: web host, module endpoints &amp; co-hosted Orleans silo</div>
+          <div class="tag-row"><span class="tag">UseOrleans()</span><span class="tag">Table Storage / localhost</span></div>
         </div>
       </div>
-    </div>
 
-    <div class="tier">
-      <div class="tier-name">Modules</div>
-      <div class="tier-row">
-        <div class="node n-catalog">
+      <!-- Row 3: Modules (3 pillars) -->
+      <div class="row row-modules">
+
+        <div class="node n-catalog" data-id="catalog" tabindex="0">
           <h3>Catalog</h3>
-          <div class="purpose">Knows every monster species, with its base stats and abilities, and every arena.</div>
-          <div class="role"><code>Domain/</code> · <code>Features/</code> · <code>Infrastructure/</code> — species and arenas, implements <code>ICatalogQueryService</code></div>
-          <div class="refs">refs <b>Catalog.Contracts</b>, Shared.Kernel, Shared.Infrastructure</div>
+          <div class="short">Species, elements, abilities &amp; arenas</div>
+          <div class="tag-row"><span class="tag">Domain/</span><span class="tag">Features/</span><span class="tag">Infrastructure/</span></div>
         </div>
-        <div class="node n-battles touches-orleans">
+
+        <div class="node n-battles" data-id="battles" tabindex="0">
           <h3>Battles <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">Runs battles round by round, relays live updates across silos and archives the result.</div>
-          <div class="role"><code>Domain/</code> · <code>Features/</code> · <code>Infrastructure/</code> · <code>Grains/</code> — round rules, grain impls, SignalR observer relay (ADR-0014), snapshot writer</div>
-          <div class="refs">refs <b>Catalog.Contracts</b>, <b>Players.Contracts</b>, Battles.Contracts, Battles.Grains.Abstractions, Shared.Kernel, Shared.Infrastructure + <b>Microsoft.Orleans.Runtime</b> &amp; <b>Reminders</b></div>
+          <div class="short">Round loop, grains, SignalR hub &amp; relay, SQL snapshots</div>
+          <div class="tag-row"><span class="tag">Domain/</span><span class="tag">Features/</span><span class="tag">Grains/</span><span class="tag">Infrastructure/</span></div>
         </div>
-        <div class="node n-players">
+
+        <div class="node n-players" data-id="players" tabindex="0">
           <h3>Players</h3>
-          <div class="purpose">Manages players and their win/loss record.</div>
-          <div class="role"><code>Domain/</code> · <code>Features/</code> · <code>Infrastructure/</code> — W/L records, implements <code>IPlayerStatsService</code></div>
-          <div class="refs">refs <b>Players.Contracts</b>, Shared.Kernel, Shared.Infrastructure</div>
+          <div class="short">Player win/loss records</div>
+          <div class="tag-row"><span class="tag">Domain/</span><span class="tag">Features/</span><span class="tag">Infrastructure/</span></div>
+        </div>
+      </div>
+
+      <!-- Row 4: Contracts (aligned directly under their owning module) -->
+      <div class="row row-contracts">
+
+        <div class="node n-catalog" data-id="catalog-contracts" tabindex="0">
+          <h3>Catalog.Contracts</h3>
+          <div class="short">Public read surface: <code>ICatalogQueryService</code> + DTOs</div>
+        </div>
+
+        <div class="battles-contracts-pair">
+          <div class="node n-battles" data-id="battles-contracts" tabindex="0">
+            <h3>Battles.Contracts <span class="pill empty">empty</span></h3>
+            <div class="short">Reserved Orleans-free surface</div>
+          </div>
+
+          <div class="node n-orleans" data-id="battles-grains" tabindex="0">
+            <h3>Battles.Grains.Abstractions <span class="pill orleans">Orleans</span></h3>
+            <div class="short"><code>ILiveBattleGrain</code>, <code>IBattleObserver</code> + DTOs</div>
+          </div>
+        </div>
+
+        <div class="node n-players" data-id="players-contracts" tabindex="0">
+          <h3>Players.Contracts</h3>
+          <div class="short">Public surface: <code>IPlayerStatsService</code> + DTOs</div>
+        </div>
+      </div>
+
+      <!-- Row 5: Shared.Infrastructure -->
+      <div class="row row-shared-infra">
+        <div class="node n-shared" data-id="shared-infra" tabindex="0">
+          <h3>Shared.Infrastructure</h3>
+          <div class="short">EF Core base, NLog, OpenTelemetry &amp; DB health checks</div>
+        </div>
+      </div>
+
+      <!-- Row 6: Shared.Kernel (zero-dependency base) -->
+      <div class="row row-shared-kernel">
+        <div class="node n-shared" data-id="shared-kernel" tabindex="0">
+          <h3>Shared.Kernel <span class="pill empty">empty</span></h3>
+          <div class="short">Zero-dependency base for domain primitives (no EF / Orleans)</div>
         </div>
       </div>
     </div>
-
-    <div class="tier">
-      <div class="tier-name">Contracts</div>
-      <div class="tier-row">
-        <div class="node n-catalog">
-          <h3>Catalog.Contracts <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">The only part of Catalog other modules may see.</div>
-          <div class="role">Service interfaces + DTOs, e.g. <code>ICatalogQueryService</code></div>
-        </div>
-        <div class="node n-battles">
-          <h3>Battles.Contracts <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">Reserved for the Orleans-free public surface of Battles; no module needs one yet.</div>
-          <div class="role">Empty so far</div>
-        </div>
-        <div class="node n-orleans touches-orleans">
-          <h3>Battles.Grains.Abstractions <span class="pill orleans">Orleans</span></h3>
-          <div class="purpose">The contracts of the battle grains and the cross-silo observer relay.</div>
-          <div class="role">Grain &amp; observer interfaces + <code>[GenerateSerializer]</code> DTOs, e.g. <code>ILiveBattleGrain</code>, <code>IBattleObserver</code></div>
-          <div class="refs">refs <b>Microsoft.Orleans.Sdk</b> only</div>
-        </div>
-        <div class="node n-players">
-          <h3>Players.Contracts <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">The only part of Players other modules may see.</div>
-          <div class="role">Service interfaces + DTOs, e.g. <code>IPlayerStatsService</code></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="tier">
-      <div class="tier-name">Shared</div>
-      <div class="tier-row">
-        <div class="node n-shared">
-          <h3>Shared.Kernel <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">Reserved for common building blocks with no infrastructure attached.</div>
-          <div class="role">Empty so far; dependency-light primitives only</div>
-        </div>
-        <div class="node n-shared">
-          <h3>Shared.Infrastructure <span class="pill clean">no Orleans</span></h3>
-          <div class="purpose">Shared wiring for logging, tracing and EF Core.</div>
-          <div class="role">EF Core, NLog, OTEL wiring &amp; database health-check helpers</div>
-        </div>
-      </div>
-    </div>
-
   </div>
 
   <div class="legend">
-    <span><span class="swatch" style="background:var(--frontend)"></span> Frontend</span>
-    <span><span class="swatch" style="background:var(--catalog)"></span> Catalog</span>
-    <span><span class="swatch" style="background:var(--battles)"></span> Battles</span>
-    <span><span class="swatch" style="background:var(--players)"></span> Players</span>
-    <span><span class="swatch" style="background:var(--orleans)"></span> Carries Orleans dependency</span>
-    <span><span class="swatch" style="background:var(--shared)"></span> Shared</span>
+    <span><span class="line-swatch dashed" style="border-color:var(--frontend)"></span> HTTP + SignalR (runtime)</span>
+    <span><span class="line-swatch" style="border-color:var(--battles)"></span> Cross-module contract ref</span>
+    <span><span class="line-swatch" style="border-color:var(--orleans)"></span> Orleans contract ref</span>
+    <span><span class="line-swatch" style="border-color:var(--shared)"></span> Intra-solution <code>.csproj</code> ref</span>
+    <span><span class="line-swatch" style="border-color:var(--out-color)"></span> On click: depends on</span>
+    <span><span class="line-swatch" style="border-color:var(--in-color)"></span> On click: used by</span>
   </div>
 
   <div class="note">
-    💡 <b>Why extract the grain &amp; observer interfaces?</b> A grain interface must inherit
-    an Orleans key marker (<code>IGrainWithGuidKey</code> or
-    <code>IGrainWithStringKey</code>), an observer inherits <code>IGrainObserver</code>,
-    and their DTOs need <code>[GenerateSerializer]</code> — all pull in
-    <code>Microsoft.Orleans.Sdk</code>. Press the highlight button: the Orleans
-    dependency only reaches <b>Battles.* + the host</b>. The frontend, Catalog and Players
-    never see an Orleans type, which keeps ADR-0002's promise intact.
+    <b>Two architecture rules visible at a glance:</b>
+    (1) <b>Module isolation (ADR-0005):</b> modules never point sideways to each other — <code>Battles</code> only reaches into
+    <code>Catalog.Contracts</code> and <code>Players.Contracts</code>.
+    (2) <b>Orleans boundary (ADR-0002):</b> grain markers (<code>IGrainWithGuidKey</code>, <code>IGrainWithStringKey</code>),
+    <code>IGrainObserver</code> and <code>[GenerateSerializer]</code> stay confined to <code>Battles.Grains.Abstractions</code>,
+    <code>Battles</code> and <code>AppHost</code>. The frontend, <code>Catalog</code> and <code>Players</code> never see an Orleans type.
   </div>
 
   <!-- ============ DIAGRAM 2: DATA FLOW ============ -->
   <h2 class="section">2 · How data flows through one battle</h2>
-  <p class="section-sub">From a client action to a durable record — and which project owns each hop.</p>
+  <p class="section-sub">From battle setup and a client action to a durable record — and which project owns each hop.</p>
 
   <div class="controls">
-    <button class="primary" id="play">▶ Play one round → completion</button>
+    <button class="primary" id="play">▶ Play battle flow</button>
     <button id="prev" disabled>‹ Prev</button>
     <button id="next">Next ›</button>
     <button id="reset">↺ Reset</button>
@@ -297,25 +490,25 @@
     <div class="flowstep" data-i="0">
       <div class="num">1</div>
       <div>
-        <div class="where" style="color:var(--battles)">Battles · Features/ endpoint</div>
-        <h3>Client submits an action</h3>
-        <p>The SvelteKit frontend calls a Minimal API endpoint (mapped by the host), which resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> — Orleans routes the call to whichever silo hosts the grain.</p>
+        <div class="where" style="color:var(--catalog)">Catalog (via Catalog.Contracts)</div>
+        <h3>Start / join: reads monster stats</h3>
+        <p>When a battle starts or a player joins, <code>StartBattleService</code> and <code>LiveBattleGrain</code> call <code>ICatalogQueryService</code> through DI for the arena, species stats and abilities. A plain interface — no Orleans type crosses into Catalog.</p>
       </div>
     </div>
     <div class="flowstep" data-i="1">
       <div class="num">2</div>
       <div>
-        <div class="where" style="color:var(--battles)">Battles · Grains/ folder</div>
-        <h3>Grain wakes (state in RAM)</h3>
-        <p>Single-threaded, FIFO — one action = one message. The grain persists its state after every human move and every round — in Azure Table Storage when configured, in memory otherwise.</p>
+        <div class="where" style="color:var(--battles)">Battles · Features/ endpoint</div>
+        <h3>Client submits an action</h3>
+        <p>The SvelteKit frontend calls <code>POST /battles/{id}/actions</code> (mapped by the host). <code>SubmitActionService</code> resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> — Orleans routes the call to whichever silo hosts the grain.</p>
       </div>
     </div>
     <div class="flowstep" data-i="2">
       <div class="num">3</div>
       <div>
-        <div class="where" style="color:var(--catalog)">Catalog (via Catalog.Contracts)</div>
-        <h3>Reads monster stats (on start / join)</h3>
-        <p>When a participant enters the battle, the grain calls <code>ICatalogQueryService</code> through DI for species stats and abilities. A plain interface — no Orleans type crosses into Catalog.</p>
+        <div class="where" style="color:var(--battles)">Battles · Grains/ folder</div>
+        <h3>Grain processes the turn (in RAM)</h3>
+        <p>Single-threaded, FIFO — one action = one message. If another human must still act, the pending move is persisted; once every standing human has moved, bot actions are added inline.</p>
       </div>
     </div>
     <div class="flowstep" data-i="3">
@@ -323,7 +516,7 @@
       <div>
         <div class="where" style="color:var(--battles)">Battles · Domain/ folder</div>
         <h3>Resolves the round &amp; saves state</h3>
-        <p>Pure domain rules (<code>RoundResolver</code>) apply turn order, elements, abilities, cooldowns and status effects, returning a <code>RoundResult</code>. The grain writes the new state to Table Storage before notifying watchers.</p>
+        <p>Pure domain rules (<code>RoundResolver</code>) apply turn order, elements, abilities, cooldowns and status effects, returning a <code>RoundResult</code>. The grain updates <code>MonsterInstanceGrain</code>s and writes state (Azure Table Storage when configured, in-memory otherwise) before notifying watchers.</p>
       </div>
     </div>
     <div class="flowstep" data-i="4">
@@ -356,19 +549,581 @@
 </div>
 
 <script>
-  /* ---- Diagram 1: Orleans reach toggle ---- */
-  const graph = document.getElementById("graph");
-  const orleansBtn = document.getElementById("orleansBtn");
-  const orleansLabel = document.getElementById("orleansLabel");
-  orleansBtn.addEventListener("click", () => {
-    const on = graph.classList.toggle("show-orleans");
-    orleansBtn.textContent = on ? "🔍 Show full graph" : "💜 Highlight Orleans reach";
-    orleansLabel.innerHTML = on
-      ? "Lit projects touch <b>Orleans</b>; everything else stays Orleans-free."
-      : "Showing the full project graph.";
+  /* ==============================================================
+     Diagram 1: Interactive SVG dependency graph
+     Every project reference matches the actual .csproj files.
+     ============================================================== */
+  const NODES = {
+    "frontend": {
+      name: "frontend",
+      orleans: false,
+      desc: "Separate Node container (SvelteKit + Svelte 5, adapter-node). Talks to AppHost over HTTP via a Kiota client generated from <code>docs/api/openapi.json</code> and live updates via SignalR <code>/hubs/battles</code>."
+    },
+    "apphost": {
+      name: "AppHost",
+      orleans: true,
+      desc: "Composition root: co-hosts ASP.NET Core and the Orleans silo (<code>Microsoft.Orleans.Server</code>, <code>Reminders</code>; Table Storage clustering/state/reminders when configured, localhost/in-memory otherwise). Wires and maps every module."
+    },
+    "catalog": {
+      name: "Catalog",
+      orleans: false,
+      desc: "Owns monster species, elements, abilities and arenas (<code>Domain/</code>, <code>Features/</code>, <code>Infrastructure/</code>). Implements <code>ICatalogQueryService</code>."
+    },
+    "battles": {
+      name: "Battles",
+      orleans: true,
+      desc: "Runs turn-based battles, grains (<code>ArenaGrain</code>, <code>LiveBattleGrain</code>, <code>MonsterInstanceGrain</code>), the SignalR <code>BattleHub</code> (<code>/hubs/battles</code>), the per-silo <code>BattleRelay</code> (ADR-0014) and SQL snapshots. Uses <code>Microsoft.Orleans.Runtime</code> + <code>Reminders</code>."
+    },
+    "players": {
+      name: "Players",
+      orleans: false,
+      desc: "Tracks player win/loss records (<code>Domain/</code>, <code>Features/</code>, <code>Infrastructure/</code>). Implements <code>IPlayerStatsService</code>."
+    },
+    "catalog-contracts": {
+      name: "Catalog.Contracts",
+      orleans: false,
+      desc: "The only part of Catalog visible to other modules: <code>ICatalogQueryService</code> and plain DTOs (Orleans-free)."
+    },
+    "battles-contracts": {
+      name: "Battles.Contracts",
+      orleans: false,
+      desc: "Reserved for the Orleans-free cross-module surface of Battles. Empty so far — no other module queries Battles."
+    },
+    "battles-grains": {
+      name: "Battles.Grains.Abstractions",
+      orleans: true,
+      desc: "Grain and observer contracts (<code>IArenaGrain</code>, <code>ILiveBattleGrain</code>, <code>IMonsterInstanceGrain</code>, <code>IBattleObserver</code>) plus <code>[GenerateSerializer]</code> DTOs. References <code>Microsoft.Orleans.Sdk</code> only."
+    },
+    "players-contracts": {
+      name: "Players.Contracts",
+      orleans: false,
+      desc: "The only part of Players visible to other modules: <code>IPlayerStatsService</code> and plain DTOs (Orleans-free)."
+    },
+    "shared-infra": {
+      name: "Shared.Infrastructure",
+      orleans: false,
+      desc: "Cross-cutting wiring shared by all backend modules: EF Core base (<code>ModuleDbContext</code>, migrations, SQL health checks), NLog and OpenTelemetry."
+    },
+    "shared-kernel": {
+      name: "Shared.Kernel",
+      orleans: false,
+      desc: "Reserved for dependency-light domain primitives with zero infrastructure or Orleans references. Empty so far."
+    }
+  };
+
+  // Every edge in the graph: 1 runtime edge + 21 exact .csproj ProjectReferences.
+  const EDGES = [
+    // Runtime (HTTP + SignalR)
+    { from: "frontend", to: "apphost", kind: "runtime", label: "HTTP + SignalR" },
+
+    // AppHost -> modules & core wiring
+    { from: "apphost", to: "catalog",        kind: "host",        fromX: 0.22, toX: 0.50 },
+    { from: "apphost", to: "battles",        kind: "host",        fromX: 0.50, toX: 0.50 },
+    { from: "apphost", to: "players",        kind: "host",        fromX: 0.78, toX: 0.50 },
+    { from: "apphost", to: "battles-grains", kind: "orleans-ref", route: "gutter-right" },
+    { from: "apphost", to: "shared-infra",   kind: "shared",      route: "outer-left" },
+
+    // Modules -> own contracts
+    { from: "catalog", to: "catalog-contracts", kind: "own",         fromX: 0.42, toX: 0.42 },
+    { from: "battles", to: "battles-contracts", kind: "own",         fromX: 0.30, toX: 0.50 },
+    { from: "battles", to: "battles-grains",    kind: "orleans-ref", fromX: 0.70, toX: 0.50 },
+    { from: "players", to: "players-contracts", kind: "own",         fromX: 0.58, toX: 0.58 },
+
+    // Cross-module contract refs (ADR-0005)
+    { from: "battles", to: "catalog-contracts", kind: "cross", fromX: 0.14, toX: 0.76, label: "ICatalogQueryService" },
+    { from: "battles", to: "players-contracts", kind: "cross", fromX: 0.86, toX: 0.24, label: "IPlayerStatsService" },
+
+    // Shared internal (strictly top -> down)
+    { from: "shared-infra", to: "shared-kernel", kind: "shared-internal", fromX: 0.50, toX: 0.50 },
+
+    // Modules -> Shared.*
+    { from: "catalog", to: "shared-infra",  kind: "shared", route: "outer-left-inner" },
+    { from: "catalog", to: "shared-kernel", kind: "shared", route: "outer-left-kernel" },
+    { from: "battles", to: "shared-infra",  kind: "shared", route: "battles-center-infra" },
+    { from: "battles", to: "shared-kernel", kind: "shared", route: "battles-around-infra" },
+    { from: "players", to: "shared-infra",  kind: "shared", route: "outer-right-infra" },
+    { from: "players", to: "shared-kernel", kind: "shared", route: "outer-right-kernel" },
+
+    // Contracts -> Shared.Kernel
+    { from: "catalog-contracts", to: "shared-kernel", kind: "shared", route: "contract-left-kernel" },
+    { from: "battles-contracts", to: "shared-kernel", kind: "shared", route: "contract-mid-kernel" },
+    { from: "players-contracts", to: "shared-kernel", kind: "shared", route: "contract-right-kernel" }
+  ];
+
+  const canvas = document.getElementById("canvas");
+  const edgesLayer = document.getElementById("edgesLayer");
+  const labelsLayer = document.getElementById("labelsLayer");
+  const inspector = document.getElementById("inspector");
+  const clearFocusBtn = document.getElementById("clearFocus");
+  const showSharedBox = document.getElementById("showShared");
+  const modeButtons = Array.from(document.querySelectorAll("#modeControls button[data-mode]"));
+  const nodeEls = Object.fromEntries(
+    Array.from(canvas.querySelectorAll(".node")).map(el => [el.dataset.id, el])
+  );
+
+  let activeMode = "overview";
+  let showShared = false;
+  let selectedId = null;
+
+  const currentFocus = () => selectedId;
+
+  function rectRel(el) {
+    const cr = canvas.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return {
+      left: r.left - cr.left,
+      right: r.right - cr.left,
+      top: r.top - cr.top,
+      bottom: r.bottom - cr.top,
+      width: r.width,
+      height: r.height,
+      cx: r.left - cr.left + r.width / 2,
+      cy: r.top - cr.top + r.height / 2
+    };
+  }
+
+  // Compute clean path + midpoint for optional pill label.
+  function computePath(edge, rects) {
+    const a = rects[edge.from];
+    const b = rects[edge.to];
+    const pad = 3; // stop arrowhead cleanly outside card border
+
+    if (edge.route === "outer-left") {
+      // Rounded channel along the left margin, outside Catalog.
+      const x1 = a.left - 1;
+      const y1 = a.cy;
+      const x2 = b.left - pad;
+      const y2 = b.cy;
+      const gx = 10;
+      const r = 12;
+      return {
+        d: `M ${x1} ${y1} L ${gx + r} ${y1} Q ${gx} ${y1}, ${gx} ${y1 + r} L ${gx} ${y2 - r} Q ${gx} ${y2}, ${gx + r} ${y2} L ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "outer-left-inner") {
+      const x1 = a.left + 16;
+      const y1 = a.bottom + 1;
+      const x2 = b.left + b.width * 0.16;
+      const y2 = b.top - pad;
+      const gx = a.left - 12;
+      const turnY1 = y1 + 14;
+      const turnY2 = y2 - 18;
+      return {
+        d: `M ${x1} ${y1} Q ${x1} ${turnY1}, ${gx + 10} ${turnY1} Q ${gx} ${turnY1}, ${gx} ${turnY1 + 10} L ${gx} ${turnY2 - 10} Q ${gx} ${turnY2}, ${gx + 10} ${turnY2} L ${x2 - 10} ${turnY2} Q ${x2} ${turnY2}, ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "outer-left-kernel") {
+      const x1 = a.left - 1;
+      const y1 = a.cy + 10;
+      const x2 = b.left - pad;
+      const y2 = b.cy + 6;
+      const gx = 18;
+      const r = 10;
+      return {
+        d: `M ${x1} ${y1} L ${gx + r} ${y1} Q ${gx} ${y1}, ${gx} ${y1 + r} L ${gx} ${y2 - r} Q ${gx} ${y2}, ${gx + r} ${y2} L ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "outer-right-infra") {
+      const x1 = a.right - 16;
+      const y1 = a.bottom + 1;
+      const x2 = b.right - b.width * 0.16;
+      const y2 = b.top - pad;
+      const gx = a.right + 12;
+      const turnY1 = y1 + 14;
+      const turnY2 = y2 - 18;
+      return {
+        d: `M ${x1} ${y1} Q ${x1} ${turnY1}, ${gx - 10} ${turnY1} Q ${gx} ${turnY1}, ${gx} ${turnY1 + 10} L ${gx} ${turnY2 - 10} Q ${gx} ${turnY2}, ${gx - 10} ${turnY2} L ${x2 + 10} ${turnY2} Q ${x2} ${turnY2}, ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "outer-right-kernel") {
+      const x1 = a.right + 1;
+      const y1 = a.cy + 10;
+      const x2 = b.right + pad;
+      const y2 = b.cy + 6;
+      const gx = a.right + 22;
+      const r = 10;
+      return {
+        d: `M ${x1} ${y1} L ${gx - r} ${y1} Q ${gx} ${y1}, ${gx} ${y1 + r} L ${gx} ${y2 - r} Q ${gx} ${y2}, ${gx - r} ${y2} L ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "battles-center-infra") {
+      const bc = rects["battles-contracts"];
+      const bg = rects["battles-grains"];
+      const gx = (bc.right + bg.left) / 2;
+      const x1 = gx;
+      const y1 = a.bottom + 1;
+      const x2 = b.cx;
+      const y2 = b.top - pad;
+      return {
+        d: `M ${x1} ${y1} L ${gx} ${bg.bottom + 10} C ${gx} ${y2 - 22}, ${x2} ${y2 - 22}, ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "battles-around-infra") {
+      const bc = rects["battles-contracts"];
+      const bg = rects["battles-grains"];
+      const infra = rects["shared-infra"];
+      const gx = (bc.right + bg.left) / 2;
+      const aroundX = infra.right + 22;
+      const y1 = a.bottom + 1;
+      const midY = bg.bottom + 14;
+      const x2 = b.right - b.width * 0.14;
+      const y2 = b.top - pad;
+      return {
+        d: `M ${gx} ${y1} L ${gx} ${midY} C ${gx} ${midY + 26}, ${aroundX} ${infra.top - 14}, ${aroundX} ${infra.cy} C ${aroundX} ${infra.bottom + 24}, ${x2} ${y2 - 24}, ${x2} ${y2}`,
+        mx: aroundX, my: infra.cy
+      };
+    }
+
+    if (edge.route === "contract-left-kernel") {
+      const x1 = a.cx;
+      const y1 = a.bottom + 1;
+      const x2 = b.left - pad;
+      const y2 = b.cy - 8;
+      return {
+        d: `M ${x1} ${y1} C ${x1} ${y2}, ${x1 + 36} ${y2}, ${x2} ${y2}`,
+        mx: (x1 + x2) / 2, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "contract-mid-kernel") {
+      const infra = rects["shared-infra"];
+      const x1 = a.left + a.width * 0.35;
+      const y1 = a.bottom + 1;
+      const aroundX = infra.left - 22;
+      const x2 = b.left + b.width * 0.14;
+      const y2 = b.top - pad;
+      return {
+        d: `M ${x1} ${y1} C ${x1} ${infra.top}, ${aroundX} ${infra.top - 12}, ${aroundX} ${infra.cy} C ${aroundX} ${infra.bottom + 24}, ${x2} ${y2 - 24}, ${x2} ${y2}`,
+        mx: aroundX, my: infra.cy
+      };
+    }
+
+    if (edge.route === "contract-right-kernel") {
+      const x1 = a.cx;
+      const y1 = a.bottom + 1;
+      const x2 = b.right + pad;
+      const y2 = b.cy - 8;
+      return {
+        d: `M ${x1} ${y1} C ${x1} ${y2}, ${x1 - 36} ${y2}, ${x2} ${y2}`,
+        mx: (x1 + x2) / 2, my: (y1 + y2) / 2
+      };
+    }
+
+    if (edge.route === "gutter-right") {
+      // Routes strictly through the open vertical gap between Battles and Players.
+      const battlesR = rects["battles"];
+      const playersR = rects["players"];
+      const gx = (battlesR.right + playersR.left) / 2;
+      const x1 = a.left + a.width * 0.66;
+      const y1 = a.bottom + 1;
+      const x2 = b.right - b.width * 0.16;
+      const y2 = b.top - pad;
+      const topY = battlesR.top + 8;
+      const botY = battlesR.bottom - 8;
+      return {
+        d: `M ${x1} ${y1} C ${x1} ${y1 + 26}, ${gx} ${topY - 26}, ${gx} ${topY} L ${gx} ${botY} C ${gx} ${botY + 34}, ${x2} ${y2 - 34}, ${x2} ${y2}`,
+        mx: gx, my: (y1 + y2) / 2
+      };
+    }
+
+    // Standard top-to-bottom smooth cubic Bezier.
+    const x1 = a.left + a.width * (edge.fromX ?? 0.5);
+    const y1 = a.bottom + 1;
+    const x2 = b.left + b.width * (edge.toX ?? 0.5);
+    const y2 = b.top - pad;
+    const dy = y2 - y1;
+    const c = Math.max(24, dy * 0.48);
+    return {
+      d: `M ${x1} ${y1} C ${x1} ${y1 + c}, ${x2} ${y2 - c}, ${x2} ${y2}`,
+      mx: (x1 + x2) / 2,
+      my: (y1 + y2) / 2
+    };
+  }
+
+  function styleForEdge(edge, focus) {
+    if (focus) {
+      if (edge.from === focus) {
+        return {
+          stroke: "#2563eb", width: 2.6, opacity: 1,
+          dash: edge.kind === "runtime" ? "6 4" : "",
+          marker: "url(#arr-out)", showLabel: !!edge.label, order: 3
+        };
+      }
+      if (edge.to === focus) {
+        return {
+          stroke: "#16a34a", width: 2.6, opacity: 1,
+          dash: edge.kind === "runtime" ? "6 4" : "",
+          marker: "url(#arr-in)", showLabel: !!edge.label, order: 3
+        };
+      }
+      return {
+        stroke: "#cbd5e1", width: 1.1, opacity: 0.12,
+        dash: edge.kind === "runtime" ? "5 4" : "",
+        marker: "url(#arr-faint)", showLabel: false, order: 0
+      };
+    }
+
+    if (activeMode === "orleans") {
+      const isOrleans = NODES[edge.from].orleans && NODES[edge.to].orleans;
+      if (isOrleans) {
+        return {
+          stroke: "#8b5cf6", width: 2.6, opacity: 1,
+          dash: "", marker: "url(#arr-orleans)", showLabel: false, order: 3
+        };
+      }
+      return {
+        stroke: "#cbd5e1", width: 1.1, opacity: 0.14,
+        dash: edge.kind === "runtime" ? "5 4" : "",
+        marker: "url(#arr-faint)", showLabel: false, order: 0
+      };
+    }
+
+    if (activeMode === "cross") {
+      if (edge.kind === "cross") {
+        return {
+          stroke: "#ff6b35", width: 2.8, opacity: 1,
+          dash: "", marker: "url(#arr-cross)", showLabel: true, order: 3
+        };
+      }
+      if (edge.kind === "own") {
+        return {
+          stroke: "#94a3b8", width: 1.4, opacity: 0.35,
+          dash: "", marker: "url(#arr-faint)", showLabel: false, order: 1
+        };
+      }
+      return {
+        stroke: "#cbd5e1", width: 1.0, opacity: 0.10,
+        dash: edge.kind === "runtime" ? "5 4" : "",
+        marker: "url(#arr-faint)", showLabel: false, order: 0
+      };
+    }
+
+    // "overview" (default)
+    switch (edge.kind) {
+      case "runtime":
+        return { stroke: "#0d9488", width: 2.3, opacity: 0.92, dash: "6 4", marker: "url(#arr-runtime)", showLabel: true, order: 2 };
+      case "cross":
+        return { stroke: "#ff6b35", width: 2.5, opacity: 0.95, dash: "", marker: "url(#arr-cross)", showLabel: true, order: 3 };
+      case "orleans-ref":
+        return { stroke: "#8b5cf6", width: 2.1, opacity: 0.88, dash: "", marker: "url(#arr-orleans)", showLabel: false, order: 2 };
+      case "host":
+      case "own":
+      case "shared-internal":
+        return { stroke: "#475569", width: 2.0, opacity: 0.85, dash: "", marker: "url(#arr-slate)", showLabel: false, order: 1 };
+      case "shared":
+        return showShared
+          ? { stroke: "#64748b", width: 1.6, opacity: 0.62, dash: "", marker: "url(#arr-slate)", showLabel: false, order: 1 }
+          : { stroke: "#94a3b8", width: 1.0, opacity: 0, dash: "", marker: "", showLabel: false, order: 0 };
+    }
+  }
+
+  function renderGraph() {
+    const focus = currentFocus();
+    const rects = {};
+    for (const [id, el] of Object.entries(nodeEls)) {
+      rects[id] = rectRel(el);
+    }
+
+    // Update node highlight classes.
+    const outSet = new Set(focus ? EDGES.filter(e => e.from === focus).map(e => e.to) : []);
+    const inSet  = new Set(focus ? EDGES.filter(e => e.to === focus).map(e => e.from) : []);
+
+    for (const [id, el] of Object.entries(nodeEls)) {
+      el.classList.remove("dimmed", "selected", "rel-out", "rel-in", "lit-orleans", "lit-cross");
+      if (focus) {
+        if (id === focus) el.classList.add("selected");
+        else if (outSet.has(id)) el.classList.add("rel-out");
+        else if (inSet.has(id)) el.classList.add("rel-in");
+        else el.classList.add("dimmed");
+      } else if (activeMode === "orleans") {
+        if (NODES[id].orleans) el.classList.add("lit-orleans");
+        else el.classList.add("dimmed");
+      } else if (activeMode === "cross") {
+        if (["battles", "catalog-contracts", "players-contracts"].includes(id)) {
+          el.classList.add("lit-cross");
+        } else if (["catalog", "players"].includes(id)) {
+          // keep muted slightly less so the missing module-to-module arrow is obvious
+          el.classList.add("dimmed");
+        } else {
+          el.classList.add("dimmed");
+        }
+      }
+    }
+
+    // Draw SVG edges sorted by visual priority so active arrows sit on top.
+    edgesLayer.innerHTML = "";
+    labelsLayer.innerHTML = "";
+    const NS = "http://www.w3.org/2000/svg";
+
+    const items = EDGES.map(edge => ({
+      edge,
+      geom: computePath(edge, rects),
+      style: styleForEdge(edge, focus)
+    })).sort((a, b) => a.style.order - b.style.order);
+
+    for (const { edge, geom, style } of items) {
+      if (style.opacity === 0) continue;
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", geom.d);
+      path.setAttribute("stroke", style.stroke);
+      path.setAttribute("stroke-width", style.width);
+      path.setAttribute("opacity", style.opacity);
+      if (style.dash) path.setAttribute("stroke-dasharray", style.dash);
+      path.setAttribute("marker-end", style.marker);
+      edgesLayer.appendChild(path);
+
+      if (style.showLabel && edge.label) {
+        const w = edge.label.length * 6.4 + 14;
+        const h = 18;
+        const rect = document.createElementNS(NS, "rect");
+        rect.setAttribute("x", geom.mx - w / 2);
+        rect.setAttribute("y", geom.my - h / 2);
+        rect.setAttribute("width", w);
+        rect.setAttribute("height", h);
+        rect.setAttribute("rx", 9);
+        rect.setAttribute("class", "edge-label-bg");
+        rect.setAttribute("stroke", style.stroke);
+        labelsLayer.appendChild(rect);
+
+        const txt = document.createElementNS(NS, "text");
+        txt.setAttribute("x", geom.mx);
+        txt.setAttribute("y", geom.my);
+        txt.setAttribute("class", "edge-label-txt");
+        txt.setAttribute("fill", style.stroke);
+        txt.textContent = edge.label;
+        labelsLayer.appendChild(txt);
+      }
+    }
+
+    renderInspector(focus, outSet, inSet);
+  }
+
+  function renderInspector(focus, outSet, inSet) {
+    clearFocusBtn.style.display = selectedId ? "inline-block" : "none";
+
+    if (!focus) {
+      let title = "Click any project below";
+      let desc = showShared
+        ? "Showing all project links including <code>Shared.Infrastructure</code> and <code>Shared.Kernel</code>. Click any project to isolate its arrows."
+        : "Showing core module &amp; contract dependencies. Toggle <b>Show Shared links</b> to add lines to <code>Shared.*</code>, or click any project to trace all its references.";
+      if (activeMode === "orleans") {
+        title = "Orleans boundary (ADR-0002)";
+        desc = "Only <b>AppHost</b>, <b>Battles</b> and <b>Battles.Grains.Abstractions</b> touch Orleans. <code>frontend</code>, <code>Catalog</code> and <code>Players</code> stay 100% Orleans-free.";
+      } else if (activeMode === "cross") {
+        title = "Cross-module rule (ADR-0005)";
+        desc = "No module references another module directly. <b>Battles</b> only talks to <code>Catalog.Contracts</code> and <code>Players.Contracts</code>.";
+      }
+      inspector.innerHTML =
+        `<div class="inspector-main"><div class="inspector-title">${title}</div><div class="inspector-desc">${desc}</div></div>`;
+      return;
+    }
+
+    const meta = NODES[focus];
+    const badge = meta.orleans
+      ? `<span class="pill orleans">Orleans</span>`
+      : focus === "frontend"
+        ? `<span class="pill frontend">SvelteKit</span>`
+        : `<span class="pill clean">Orleans-free</span>`;
+    const clearHint = ` <span style="font-weight:500;font-size:.75rem;color:var(--muted)">(click again to clear)</span>`;
+
+    const outChips = outSet.size
+      ? Array.from(outSet).map(id => `<span class="dep-chip out" data-jump="${id}">${NODES[id].name}</span>`).join("")
+      : `<span class="dep-none">none</span>`;
+    const inChips = inSet.size
+      ? Array.from(inSet).map(id => `<span class="dep-chip in" data-jump="${id}">${NODES[id].name}</span>`).join("")
+      : `<span class="dep-none">none</span>`;
+
+    inspector.innerHTML = `
+      <div class="inspector-main">
+        <div class="inspector-title">${meta.name} ${badge}${clearHint}</div>
+        <div class="inspector-desc">${meta.desc}</div>
+      </div>
+      <div class="inspector-lists">
+        <div class="dep-group"><span class="dep-label out">Depends on (${outSet.size}):</span> ${outChips}</div>
+        <div class="dep-group"><span class="dep-label in">Used by (${inSet.size}):</span> ${inChips}</div>
+      </div>`;
+
+    inspector.querySelectorAll("[data-jump]").forEach(chip => {
+      chip.addEventListener("click", () => {
+        selectedId = chip.dataset.jump;
+        renderGraph();
+      });
+    });
+  }
+
+  // Bind mode buttons.
+  function setMode(mode) {
+    activeMode = mode;
+    modeButtons.forEach(b => b.classList.toggle("active-mode", b.dataset.mode === mode));
+  }
+
+  modeButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      setMode(btn.dataset.mode);
+      selectedId = null;
+      renderGraph();
+    });
   });
 
-  /* ---- Diagram 2: data flow player ---- */
+  showSharedBox.addEventListener("change", () => {
+    showShared = showSharedBox.checked;
+    if (showShared && (activeMode !== "overview" || selectedId)) {
+      setMode("overview");
+      selectedId = null;
+    }
+    renderGraph();
+  });
+
+  clearFocusBtn.addEventListener("click", () => {
+    selectedId = null;
+    renderGraph();
+  });
+
+  // Bind node click & keyboard selection (no hover focus, so the layout never jumps).
+  for (const [id, el] of Object.entries(nodeEls)) {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectedId = selectedId === id ? null : id;
+      renderGraph();
+    });
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectedId = selectedId === id ? null : id;
+        renderGraph();
+      }
+    });
+  }
+
+  // Clicking empty canvas clears selection.
+  canvas.addEventListener("click", () => {
+    if (selectedId) {
+      selectedId = null;
+      renderGraph();
+    }
+  });
+
+  // Re-measure whenever layout changes (window resize, font load, etc.).
+  const ro = new ResizeObserver(() => renderGraph());
+  ro.observe(canvas);
+  window.addEventListener("resize", renderGraph);
+  renderGraph();
+
+  /* ==============================================================
+     Diagram 2: Data flow player
+     ============================================================== */
   const flow = document.getElementById("flow");
   const steps = Array.from(flow.querySelectorAll(".flowstep"));
   const flowLabel = document.getElementById("flowLabel");
@@ -385,7 +1140,7 @@
     nextBtn.disabled = current >= steps.length - 1;
   }
 
-  function render(idx) {
+  function renderStep(idx) {
     clearActive();
     steps[idx].classList.add("active");
     flowLabel.innerHTML = "<span style='opacity:.5'>Step " + (idx + 1) + " / " + steps.length + "</span>";
@@ -395,7 +1150,7 @@
     stop();
     current = Math.max(0, Math.min(steps.length - 1, idx));
     flow.classList.add("playing");
-    render(current);
+    renderStep(current);
     syncNav();
   }
 
@@ -417,7 +1172,7 @@
         syncNav();
         return;
       }
-      render(current);
+      renderStep(current);
       syncNav();
       timer = setTimeout(tick, STEP_MS);
     };
@@ -427,7 +1182,7 @@
     if (timer) clearTimeout(timer);
     timer = null;
     flow.classList.remove("playing");
-    playBtn.textContent = "▶ Play one round → completion";
+    playBtn.textContent = "▶ Play battle flow";
   }
   function reset() {
     stop();
@@ -445,6 +1200,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); next(); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+    else if (e.key === "Escape" && selectedId) { selectedId = null; renderGraph(); }
   });
 
   syncNav();
