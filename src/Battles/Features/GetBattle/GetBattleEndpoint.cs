@@ -23,8 +23,9 @@ internal static class GetBattleEndpoint
 
     private static async Task<Results<Ok<BattleResponse>, NotFound>> HandleAsync(
         Guid battleId,
-        GetBattleService service) =>
-        await service.FindAsync(battleId) is { } battle
+        GetBattleService service,
+        CancellationToken cancellationToken) =>
+        await service.FindAsync(battleId, cancellationToken) is { } battle
             ? TypedResults.Ok(battle)
             : TypedResults.NotFound();
 }

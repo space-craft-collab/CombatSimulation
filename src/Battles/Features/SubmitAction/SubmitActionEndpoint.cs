@@ -27,11 +27,12 @@ internal static class SubmitActionEndpoint
     private static async Task<Results<Ok<BattleResponse>, NotFound, ProblemHttpResult>> HandleAsync(
         Guid battleId,
         SubmitActionRequest request,
-        SubmitActionService service)
+        SubmitActionService service,
+        CancellationToken cancellationToken)
     {
         try
         {
-            return await service.SubmitAsync(battleId, request) is { } battle
+            return await service.SubmitAsync(battleId, request, cancellationToken) is { } battle
                 ? TypedResults.Ok(battle)
                 : TypedResults.NotFound();
         }

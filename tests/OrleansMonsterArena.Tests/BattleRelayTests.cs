@@ -92,6 +92,58 @@ public sealed class BattleRelayTests
     }
 
     [Fact]
+    public async Task WatchAsync_CancelledAfterQueuedUnwatchOfLastWatcher_UnsubscribesFromGrain()
+    {
+        // Arrange: conn-1 watches, renewal blocks the queue, conn-1
+        // unwatches, then conn-2 queues a watch and cancels before
+        // subscribing. conn-1's detach skips unsubscribe because conn-2
+        // is present; conn-2's cancelled detach must unsubscribe the
+        // live grain subscription left behind by conn-1.
+        var battleId = Guid.NewGuid();
+        var renewalStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseRenewal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var subscribeCalls = 0;
+        var unsubscribeCalls = 0;
+
+        var relay = CreateRelay(
+            subscribe: async (id, _) =>
+            {
+                if (Interlocked.Increment(ref subscribeCalls) == 2)
+                {
+                    renewalStarted.SetResult();
+                    await releaseRenewal.Task;
+                }
+
+                return LiveState(id, round: 1);
+            },
+            unsubscribe: (_, _) =>
+            {
+                Interlocked.Increment(ref unsubscribeCalls);
+                return Task.CompletedTask;
+            });
+
+        await relay.WatchAsync(battleId, "conn-1", Cancellation);
+
+        var renewalTask = relay.RenewAllAsync(Cancellation);
+        await renewalStarted.Task.WaitAsync(WaitLimit, Cancellation);
+
+        var unwatchTask = relay.UnwatchAsync(battleId, "conn-1");
+        using var cts = new CancellationTokenSource();
+        var watch2Task = relay.WatchAsync(battleId, "conn-2", cts.Token);
+        await cts.CancelAsync();
+
+        // Act
+        releaseRenewal.SetResult();
+        await renewalTask.WaitAsync(WaitLimit, Cancellation);
+        await unwatchTask.WaitAsync(WaitLimit, Cancellation);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => watch2Task.WaitAsync(WaitLimit, Cancellation));
+
+        // Assert
+        Assert.Equal(1, unsubscribeCalls);
+    }
+
+    [Fact]
     public async Task WatchAsync_SnapshotLookupFails_CleansUpEntryAndDoesNotRenew()
     {
         // Arrange: cleared grain (Created) whose cold-store lookup throws.

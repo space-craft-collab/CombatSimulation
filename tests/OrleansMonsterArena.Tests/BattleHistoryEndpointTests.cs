@@ -106,6 +106,22 @@ public sealed class BattleHistoryEndpointTests(AppHostFixture host)
         Assert.Empty(history);
     }
 
+    [Fact]
+    public async Task GetHistory_PlayerIdWithTrailingSpace_ReturnsEmptyList()
+    {
+        // Arrange: SQL Server ignores trailing spaces on '='; an id
+        // matches only exactly, like player stats.
+        var player = NewPlayerId();
+        using var client = host.Factory.CreateClient();
+        await PlayBattleAsync(client, player);
+
+        // Act
+        var history = await GetHistoryAsync(client, Uri.EscapeDataString($"{player} "));
+
+        // Assert
+        Assert.Empty(history);
+    }
+
     private static string NewPlayerId() => $"player-{Guid.NewGuid():N}";
 
     // Plays a battle against the bot to the end; the result does not

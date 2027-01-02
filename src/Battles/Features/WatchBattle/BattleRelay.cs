@@ -477,7 +477,11 @@ internal sealed class BattleRelay : IBattleObserver
 
             // Completed grains already cleared their observers and
             // deactivated; skip the RPC so we do not wake them up.
-            if (!unsubscribeIfEmpty || (entry.HasState && entry.LastStatus == BattleStatus.Completed))
+            // An entry that already observed live state still holds an
+            // active grain subscription even if the failing caller
+            // cancelled before its own subscribe call.
+            if ((!unsubscribeIfEmpty && !entry.HasState)
+                || (entry.HasState && entry.LastStatus == BattleStatus.Completed))
             {
                 entry.Removed = true;
                 _watched.Remove(battleId);

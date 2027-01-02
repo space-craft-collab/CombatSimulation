@@ -21,11 +21,14 @@ internal sealed class JoinBattleService(IGrainFactory grains, GetBattleService b
     /// <returns>The battle, or <see langword="null"/> if it was never started.</returns>
     /// <exception cref="ArgumentException">A species does not exist, or the player already takes part.</exception>
     /// <exception cref="InvalidOperationException">The battle no longer waits for players.</exception>
-    public async Task<BattleResponse?> JoinAsync(Guid battleId, JoinBattleRequest request)
+    public async Task<BattleResponse?> JoinAsync(
+        Guid battleId,
+        JoinBattleRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (await battles.FindAsync(battleId) is null)
+        if (await battles.FindAsync(battleId, cancellationToken) is null)
         {
             return null;
         }
@@ -33,7 +36,7 @@ internal sealed class JoinBattleService(IGrainFactory grains, GetBattleService b
         await grains.GetGrain<ILiveBattleGrain>(battleId)
             .JoinAsync(new ParticipantSetup(request.PlayerId, false, [.. request.MonsterSpeciesIds]));
 
-        return await battles.FindAsync(battleId);
+        return await battles.FindAsync(battleId, cancellationToken);
     }
 
     /// <summary>
@@ -43,9 +46,12 @@ internal sealed class JoinBattleService(IGrainFactory grains, GetBattleService b
     /// </summary>
     /// <returns>The battle, or <see langword="null"/> if it was never started.</returns>
     /// <exception cref="InvalidOperationException">The battle no longer waits for players.</exception>
-    public async Task<BattleResponse?> JoinBotAsync(Guid battleId, Difficulty difficulty = Difficulty.Normal)
+    public async Task<BattleResponse?> JoinBotAsync(
+        Guid battleId,
+        Difficulty difficulty = Difficulty.Normal,
+        CancellationToken cancellationToken = default)
     {
-        if (await battles.FindAsync(battleId) is not { } current)
+        if (await battles.FindAsync(battleId, cancellationToken) is not { } current)
         {
             return null;
         }
@@ -54,8 +60,9 @@ internal sealed class JoinBattleService(IGrainFactory grains, GetBattleService b
         // only. One that does not is refused by the grain below,
         // whatever team the bot brings.
         var teamSize = Math.Max(1, current.Combatants.Count(combatant => !combatant.IsBot));
-        await grains.GetGrain<ILiveBattleGrain>(battleId).JoinAsync(await bot.FieldAsync(teamSize, difficulty));
+        await grains.GetGrain<ILiveBattleGrain>(battleId)
+            .JoinAsync(await bot.FieldAsync(teamSize, difficulty, cancellationToken));
 
-        return await battles.FindAsync(battleId);
+        return await battles.FindAsync(battleId, cancellationToken);
     }
 }

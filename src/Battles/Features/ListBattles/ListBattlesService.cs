@@ -15,14 +15,17 @@ internal sealed class ListBattlesService(IGrainFactory grains, ICatalogQueryServ
     /// Lists the arena's battles that have not completed.
     /// </summary>
     /// <param name="arenaId">The arena.</param>
+    /// <param name="cancellationToken">Cancels the Catalog lookup.</param>
     /// <returns>One entry per open or running battle, or
     /// <see langword="null"/> if the arena does not exist in the
     /// Catalog.</returns>
-    public async Task<IReadOnlyList<BattleSummaryResponse>?> ListAsync(string arenaId)
+    public async Task<IReadOnlyList<BattleSummaryResponse>?> ListAsync(
+        string arenaId,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(arenaId);
 
-        if (await catalog.FindArenaAsync(arenaId) is null)
+        if (await catalog.FindArenaAsync(arenaId, cancellationToken) is null)
         {
             return null;
         }

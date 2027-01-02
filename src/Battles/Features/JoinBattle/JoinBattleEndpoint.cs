@@ -33,20 +33,22 @@ internal static class JoinBattleEndpoint
     private static async Task<Results<Ok<BattleResponse>, NotFound, ValidationProblem, ProblemHttpResult>> HandleJoinAsync(
         Guid battleId,
         JoinBattleRequest request,
-        JoinBattleService service)
+        JoinBattleService service,
+        CancellationToken cancellationToken)
     {
         if (request.Validate() is { Count: > 0 } errors)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        return await ToResultAsync(() => service.JoinAsync(battleId, request));
+        return await ToResultAsync(() => service.JoinAsync(battleId, request, cancellationToken));
     }
 
     private static async Task<Results<Ok<BattleResponse>, NotFound, ValidationProblem, ProblemHttpResult>> HandleJoinBotAsync(
         Guid battleId,
         JoinBattleService service,
-        Difficulty? difficulty)
+        Difficulty? difficulty,
+        CancellationToken cancellationToken)
     {
         // Optional and without a default in the signature: the OpenAPI
         // document would show the default as a number.
@@ -59,7 +61,7 @@ internal static class JoinBattleEndpoint
             });
         }
 
-        return await ToResultAsync(() => service.JoinBotAsync(battleId, chosen));
+        return await ToResultAsync(() => service.JoinBotAsync(battleId, chosen, cancellationToken));
     }
 
     private static async Task<Results<Ok<BattleResponse>, NotFound, ValidationProblem, ProblemHttpResult>> ToResultAsync(

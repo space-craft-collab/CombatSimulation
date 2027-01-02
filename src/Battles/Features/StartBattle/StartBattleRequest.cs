@@ -52,6 +52,11 @@ internal sealed record StartBattleRequest
     public Dictionary<string, string[]> Validate()
     {
         var errors = ValidateTeam(PlayerId, MonsterSpeciesIds);
+        if (!Enum.IsDefined(Opponent))
+        {
+            errors[nameof(Opponent)] = [$"Choose one of: {string.Join(", ", Enum.GetNames<Opponent>())}."];
+        }
+
         if (ValidateDifficulty(Difficulty) is { } difficultyError)
         {
             errors[nameof(Difficulty)] = [difficultyError];
@@ -79,10 +84,8 @@ internal sealed record StartBattleRequest
     /// <param name="playerId">The player id.</param>
     /// <param name="monsterSpeciesIds">The fielded species.</param>
     /// <returns>Errors per field; empty when the side is valid.</returns>
-    public static Dictionary<string, string[]> ValidateTeam(string playerId, IReadOnlyList<string> monsterSpeciesIds)
+    public static Dictionary<string, string[]> ValidateTeam(string playerId, IReadOnlyList<string>? monsterSpeciesIds)
     {
-        ArgumentNullException.ThrowIfNull(monsterSpeciesIds);
-
         var errors = new Dictionary<string, string[]>();
 
         if (string.IsNullOrWhiteSpace(playerId))
@@ -102,9 +105,13 @@ internal sealed record StartBattleRequest
             errors[nameof(PlayerId)] = ["A player id must not start or end with whitespace."];
         }
 
-        if (monsterSpeciesIds.Count is 0 or > MaxTeamSize)
+        if (monsterSpeciesIds is null || monsterSpeciesIds.Count is 0 or > MaxTeamSize)
         {
             errors[nameof(MonsterSpeciesIds)] = [$"Field between 1 and {MaxTeamSize} monsters."];
+        }
+        else if (monsterSpeciesIds.Any(string.IsNullOrWhiteSpace))
+        {
+            errors[nameof(MonsterSpeciesIds)] = ["Every monster species id is required."];
         }
 
         return errors;

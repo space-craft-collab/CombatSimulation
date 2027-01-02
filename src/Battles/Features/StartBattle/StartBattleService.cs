@@ -23,12 +23,15 @@ internal sealed class StartBattleService(IGrainFactory grains, ICatalogQueryServ
     /// <returns>The battle's first state, or <see langword="null"/> if
     /// the arena does not exist in the Catalog.</returns>
     /// <exception cref="ArgumentException">A species does not exist.</exception>
-    public async Task<BattleResponse?> StartAsync(string arenaId, StartBattleRequest request)
+    public async Task<BattleResponse?> StartAsync(
+        string arenaId,
+        StartBattleRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(arenaId);
         ArgumentNullException.ThrowIfNull(request);
 
-        if (await catalog.FindArenaAsync(arenaId) is null)
+        if (await catalog.FindArenaAsync(arenaId, cancellationToken) is null)
         {
             return null;
         }
@@ -38,7 +41,10 @@ internal sealed class StartBattleService(IGrainFactory grains, ICatalogQueryServ
         var battleId = request.Opponent switch
         {
             Opponent.Human => await arena.OpenBattleAsync(visitor),
-            _ => await arena.CreateBattleAsync([visitor, await bot.FieldAsync(visitor.MonsterSpeciesIds.Length, request.Difficulty)]),
+            _ => await arena.CreateBattleAsync([
+                visitor,
+                await bot.FieldAsync(visitor.MonsterSpeciesIds.Length, request.Difficulty, cancellationToken),
+            ]),
         };
 
         return BattleResponse.From(await grains.GetGrain<ILiveBattleGrain>(battleId).GetStateAsync());

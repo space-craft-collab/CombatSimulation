@@ -1,5 +1,6 @@
 using Battles.Domain;
 using Microsoft.EntityFrameworkCore;
+using Players.Contracts;
 
 namespace Battles.Infrastructure;
 
@@ -40,13 +41,25 @@ internal sealed class BattleSnapshotReadRepository(IDbContextFactory<BattlesDbCo
         int limit,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(participantId);
+
+        // SQL Server ignores trailing spaces when it compares, so
+        // "alice " would match "alice" too; an id matches only exactly.
+        if (PlayerIds.HasOuterWhitespace(participantId))
+        {
+            return [];
+        }
+
         await using var context = await contexts.CreateDbContextAsync(cancellationToken);
 
-        return await context.Snapshots
+        var battles = await context.Snapshots
             .AsNoTracking()
             .Where(battle => battle.Combatants.Any(combatant => combatant.ParticipantId == participantId))
             .OrderByDescending(battle => battle.CompletedAt)
             .Take(limit)
             .ToListAsync(cancellationToken);
+
+        return [.. battles.Where(battle =>
+            battle.Combatants.Any(combatant => combatant.ParticipantId == participantId))];
     }
 }

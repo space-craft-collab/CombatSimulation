@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Battles.Domain;
 using Battles.Features.GetBattle;
 using Battles.Features.ListBattles;
@@ -217,6 +218,24 @@ public sealed class OpenBattleEndpointTests(AppHostFixture host)
             new Uri($"/battles/{battle.BattleId}", UriKind.Relative), Cancellation);
         Assert.NotNull(unchanged);
         Assert.Equal(BattleStatus.WaitingForPlayers, unchanged.Status);
+    }
+
+    [Fact]
+    public async Task PostParticipant_NullMonsterSpeciesIds_Returns400()
+    {
+        // Arrange
+        using var client = host.Factory.CreateClient();
+        var battle = await OpenAsync(client);
+        using var body = new StringContent(
+            """{"playerId":"player-2","monsterSpeciesIds":null}""",
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        using var response = await client.PostAsync(Participants(battle.BattleId), body, Cancellation);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

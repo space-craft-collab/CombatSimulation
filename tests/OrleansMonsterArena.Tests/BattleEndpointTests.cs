@@ -1,11 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text;
 using Battles.Domain;
 using Battles.Features.GetBattle;
+using Battles.Features.JoinBattle;
+using Battles.Features.ListBattles;
+using Battles.Features.StartBattle;
+using Battles.Features.SubmitAction;
 using Battles.Grains.Abstractions;
 using Catalog.Domain;
 using Catalog.Infrastructure;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace OrleansMonsterArena.Tests;
@@ -112,6 +119,42 @@ public sealed class BattleEndpointTests(AppHostFixture host)
         using var client = host.Factory.CreateClient();
         using var body = new StringContent(
             $$"""{"playerId":"player-1","monsterSpeciesIds":["lava-crab"],"difficulty":{{difficulty}}}""",
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        using var response = await client.PostAsync(TestArenas.VolcanoBattles, body, Cancellation);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("\"Boss\"")]
+    [InlineData("99")]
+    public async Task PostBattle_UnknownOpponent_Returns400(string opponent)
+    {
+        // Arrange
+        using var client = host.Factory.CreateClient();
+        using var body = new StringContent(
+            $$"""{"playerId":"player-1","monsterSpeciesIds":["lava-crab"],"opponent":{{opponent}}}""",
+            Encoding.UTF8,
+            "application/json");
+
+        // Act
+        using var response = await client.PostAsync(TestArenas.VolcanoBattles, body, Cancellation);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task PostBattle_NullMonsterSpeciesIds_Returns400()
+    {
+        // Arrange
+        using var client = host.Factory.CreateClient();
+        using var body = new StringContent(
+            """{"playerId":"player-1","monsterSpeciesIds":null}""",
             Encoding.UTF8,
             "application/json");
 
@@ -295,6 +338,59 @@ public sealed class BattleEndpointTests(AppHostFixture host)
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task BattlesServices_CancelledToken_CancelsBeforeCompleting()
+    {
+        // Arrange
+        var unknownBattle = Guid.NewGuid();
+        var services = host.Factory.Services;
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        // Act & Assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<GetBattleService>().FindAsync(unknownBattle, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<ListBattlesService>().ListAsync(TestArenas.Volcano, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<StartBattleService>().StartAsync(
+                TestArenas.Volcano,
+                new StartBattleRequest { PlayerId = "player-1", MonsterSpeciesIds = Crab },
+                cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<JoinBattleService>().JoinAsync(
+                unknownBattle,
+                new JoinBattleRequest { PlayerId = "player-2", MonsterSpeciesIds = Crab },
+                cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<JoinBattleService>().JoinBotAsync(
+                unknownBattle, Difficulty.Normal, cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.GetRequiredService<SubmitActionService>().SubmitAsync(
+                unknownBattle,
+                new SubmitActionRequest { ParticipantId = "player-1", ActorSlot = 0, TargetSlot = 1 },
+                cancelled.Token));
+    }
+
+    [Fact]
+    public void BattlesHttpEndpoints_AllHandlers_AcceptCancellationToken()
+    {
+        // Arrange
+        var endpoints = host.Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<MethodInfo>()?.DeclaringType?.Namespace?.StartsWith(
+                "Battles.Features.", StringComparison.Ordinal) == true)
+            .ToList();
+
+        // Assert
+        Assert.NotEmpty(endpoints);
+        Assert.All(endpoints, endpoint =>
+        {
+            var handler = endpoint.Metadata.GetMetadata<MethodInfo>()!;
+            Assert.Contains(handler.GetParameters(), parameter => parameter.ParameterType == typeof(CancellationToken));
+        });
     }
 
     private static object StartBody(string speciesId) =>

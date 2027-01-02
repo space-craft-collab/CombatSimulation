@@ -24,8 +24,9 @@ internal static class ListBattlesEndpoint
 
     private static async Task<Results<Ok<IReadOnlyList<BattleSummaryResponse>>, NotFound>> HandleAsync(
         string arenaId,
-        ListBattlesService service) =>
-        await service.ListAsync(arenaId) is { } battles
+        ListBattlesService service,
+        CancellationToken cancellationToken) =>
+        await service.ListAsync(arenaId, cancellationToken) is { } battles
             ? TypedResults.Ok(battles)
             : TypedResults.NotFound();
 }

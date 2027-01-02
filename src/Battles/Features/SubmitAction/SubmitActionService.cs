@@ -19,11 +19,14 @@ internal sealed class SubmitActionService(IGrainFactory grains, GetBattleService
     /// <returns>The battle, or <see langword="null"/> if it was never started.</returns>
     /// <exception cref="ArgumentException">The action is not legal for this participant.</exception>
     /// <exception cref="InvalidOperationException">The battle is over or the participant already acted.</exception>
-    public async Task<BattleResponse?> SubmitAsync(Guid battleId, SubmitActionRequest request)
+    public async Task<BattleResponse?> SubmitAsync(
+        Guid battleId,
+        SubmitActionRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (await battles.FindAsync(battleId) is null)
+        if (await battles.FindAsync(battleId, cancellationToken) is null)
         {
             return null;
         }
@@ -31,6 +34,6 @@ internal sealed class SubmitActionService(IGrainFactory grains, GetBattleService
         await grains.GetGrain<ILiveBattleGrain>(battleId).SubmitActionAsync(new BattleAction(
             request.ParticipantId, request.ActorSlot, request.TargetSlot, request.AbilityId));
 
-        return await battles.FindAsync(battleId);
+        return await battles.FindAsync(battleId, cancellationToken);
     }
 }

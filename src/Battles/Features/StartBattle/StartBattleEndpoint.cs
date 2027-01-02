@@ -26,7 +26,8 @@ internal static class StartBattleEndpoint
     private static async Task<Results<Created<BattleResponse>, NotFound, ValidationProblem, ProblemHttpResult>> HandleAsync(
         string arenaId,
         StartBattleRequest request,
-        StartBattleService service)
+        StartBattleService service,
+        CancellationToken cancellationToken)
     {
         if (request.Validate() is { Count: > 0 } errors)
         {
@@ -35,7 +36,7 @@ internal static class StartBattleEndpoint
 
         try
         {
-            return await service.StartAsync(arenaId, request) is { } battle
+            return await service.StartAsync(arenaId, request, cancellationToken) is { } battle
                 ? TypedResults.Created($"/battles/{battle.BattleId}", battle)
                 : TypedResults.NotFound();
         }
