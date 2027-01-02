@@ -12,12 +12,21 @@ namespace OrleansMonsterArena.Tests;
 [GenerateSerializer]
 internal sealed class LiveBattleStateBeforeDifficulty
 {
+    /// <summary>
+    /// The arena id the battle runs on.
+    /// </summary>
     [Id(0)]
     public string ArenaId { get; init; } = "";
 
+    /// <summary>
+    /// The lifecycle status of the battle.
+    /// </summary>
     [Id(1)]
     public BattleStatus Status { get; init; }
 
+    /// <summary>
+    /// The current round number.
+    /// </summary>
     [Id(2)]
     public int Round { get; init; }
 }

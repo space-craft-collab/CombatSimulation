@@ -10,6 +10,9 @@ internal static class Policies
     /// <summary>
     /// The game's own bot rule.
     /// </summary>
+    /// <param name="participantId">The side that decides.</param>
+    /// <param name="fighters">Every fighter of the battle.</param>
+    /// <returns>The bot's chosen action for the round.</returns>
     public static RoundAction Bot(string participantId, IReadOnlyList<Fighter> fighters)
     {
         var move = BotStrategy.Decide(participantId, fighters);

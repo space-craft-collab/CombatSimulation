@@ -29,7 +29,9 @@ dotnet run --configuration Release --project tests/OrleansMonsterArena.Tests
 
 Tests use xUnit v3, whose test projects are
 self-hosting executables — run them with
-`dotnet run`, not `dotnet test`.
+`dotnet run`, not `dotnet test`. For an overview of the
+test layers, fixtures and drivers, see
+[`tests/README.md`](tests/README.md).
 
 The tests need a running Docker daemon: one SQL
 Server container (Testcontainers) serves the whole

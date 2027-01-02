@@ -9,10 +9,16 @@
 - Everything else in the repo too: docs, ADRs, diagrams,
   changelog, commit messages
 - XML doc comments (`///`) required for:
-  - All `public` classes
-  - All `public` methods
-  - All `public` properties (non-trivial)
-- Internal/private members: comment only when intent is non-obvious
+  - All `public` types and members in `src/` (enforced by
+    `CS1591` + `TreatWarningsAsErrors`; use `/// <inheritdoc />`
+    on overrides and interface implementations)
+  - Test classes, fixtures, drivers, and shared test helpers in
+    `tests/` (including their `public` methods and properties)
+- Individual `[Fact]` / `[Theory]` test methods: omit `///`
+  unless context or intent is non-obvious beyond the
+  `Method_Scenario_ExpectedResult` name
+- Internal/private members (outside shared test helpers):
+  comment only when intent is non-obvious
 
 ## .NET Standards
 
@@ -111,9 +117,11 @@ since folders are not compiler-checked.
 
 - **xUnit v3** (the v3 line, not v2)
 - Run them with `dotnet run --project`, not `dotnet test`
-  (see `CONTRIBUTING.md`)
+  (see `tests/README.md` and `CONTRIBUTING.md`)
 - Arrange / Act / Assert layout
 - Test names: `Method_Scenario_ExpectedResult`
+- Document test classes and shared helpers with `///`; keep
+  `[Fact]` / `[Theory]` methods free of redundant XML docs
 
 ## Changelog & Roadmap
 
