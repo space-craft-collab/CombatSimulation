@@ -286,6 +286,6 @@ Anything that changes structure needs an ADR in
 [`0000-template.md`](docs/adr/0000-template.md).
 ADRs start as `Proposed` and are edited in place;
 once `Accepted`, a changed decision requires a
-superseding ADR. A factual correction that leaves the
-decision unchanged goes into the ADR's `## Corrections`
-section (see the ADR conventions).
+superseding ADR. Factual fixes and non-breaking detail
+updates are edited in place with a short dated entry
+under `## Amendments` (see the ADR conventions).

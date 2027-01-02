@@ -50,7 +50,9 @@ own `<Module>.Contracts` project.
   references only the producer's `.Contracts` project — never the
   producer's implementation. `Battles` references
   `Catalog.Contracts` and `Players.Contracts`; it does not see
-  `Catalog`'s or `Players`' internals.
+  `Catalog`'s or `Players`' internals. (`Battles.Contracts`
+  currently holds no code, since no module consumes `Battles`
+  yet, and stays as the place for that surface.)
 - **Grain interfaces** (`IArenaGrain`, `ILiveBattleGrain`,
   `IMonsterInstanceGrain`) do **not** live in `Battles.Contracts`.
   A grain interface must inherit an Orleans key marker
@@ -145,17 +147,11 @@ module references it. See the diagram in
 - [`docs/diagrams/project-dependencies.html`]: interactive project
   graph + battle data flow.
 
-## Corrections
+## Amendments
 
-- **2026-11-21:** the grain-interface bullet named
-  `IGrainWithGuidKey` as the one marker to inherit. Only
-  `ILiveBattleGrain` is Guid-keyed; `IArenaGrain` and
-  `IMonsterInstanceGrain` use string keys ([ADR-0007]). The
-  decision itself is unchanged.
-- **2026-12-26:** added for clarity: `Battles.Contracts` holds
-  no code yet, since no module consumes anything from
-  `Battles`. The project stays as the place for that surface.
-  The decision itself is unchanged.
+- **2026-11-21:** Grain interfaces use `IGrainWithGuidKey` or
+  `IGrainWithStringKey`, not Guid keys only ([ADR-0007]).
+- **2026-12-26:** Noted that `Battles.Contracts` is still empty.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0002]: 0002-orleans-cohosted.md

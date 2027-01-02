@@ -160,16 +160,12 @@ template, and many matches run on it at once.
 - [ADR-0013]: the bot's difficulty, which a visitor picks
   with the "play vs bot" mode
 
-## Corrections
+## Amendments
 
-- **2026-11-21:** the reference to [ADR-0003] said that ADR
-  "references per-round consistency". It does not mention
-  rounds; the claim is this ADR's own (see Consequences). The
-  decision itself is unchanged.
-- **2026-12-26:** added that a reminder wakes a battle with only
-  bots left after a crash. The text named the timer alone, which
-  dies with its silo. The timer still drives the loop; the
-  decision itself is unchanged.
+- **2026-11-21:** Fixed [ADR-0003] reference (round consistency
+  is claimed here, not in ADR-0003).
+- **2026-12-26:** Added that a reminder wakes bot-only battles
+  after a silo crash.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0002]: 0002-orleans-cohosted.md

@@ -41,8 +41,8 @@ to multiple silos in Phase 5.
 - **Negative:**
   - Web request CPU competes with grain CPU. Acceptable for a
     showcase workload, would be revisited under real load.
-  - Silo restart = API restart. Mitigated by running ≥2
-    replicas once Phase 5 lands.
+  - Silo restart = API restart. Under load, scaling up to 2
+    replicas ([ADR-0015]) mitigates it; idle scales to zero.
 - **Neutral / follow-ups:**
   - Cluster membership provider is Azure Table Storage (see
     Phase 3 / 5 work). Grain state and reminders use the same
@@ -58,7 +58,7 @@ to multiple silos in Phase 5.
     directly ([ADR-0005]).
   - Grains push round deltas through the SignalR hub context
     of their own process ([ADR-0007]). Once several silos run
-    (Phase 5), a SignalR backplane carries a delta to a
+    (Phase 5), a backplane ([ADR-0014]) carries a delta to a
     watcher connected to another replica.
 
 ## Alternatives considered
@@ -73,22 +73,14 @@ to multiple silos in Phase 5.
 - Orleans docs: "Hosting an Orleans application"
 - [ADR-0001]: Modular monolith
 
-## Corrections
+## Amendments
 
-- **2026-12-26:** the text named `IClusterClient` as what the
-  endpoints and the `Battles` module use to reach a grain. The
-  code takes `IGrainFactory`, the narrower interface: it only
-  hands out grain references, which is all a co-hosted caller
-  needs. The decision itself is unchanged.
-- **2026-12-26:** the consequences expect at least two replicas
-  from Phase 5 on, which contradicts the scale-to-zero of the
-  context. [ADR-0015] settles it: scale to zero, two replicas at
-  most. [ADR-0014] describes the backplane. Co-hosting itself is
-  unchanged.
-- **2026-12-26:** the consequences said that clustering is
-  localhost until Phase 5. It now follows the Table Storage
-  connection string, as grain state and reminders do. The
-  decision itself is unchanged.
+- **2026-12-26:** `IClusterClient` → `IGrainFactory` (narrower
+  interface for co-hosted callers).
+- **2026-12-26:** Clustering follows the Table Storage connection
+  string (no longer localhost-only until Phase 5).
+- **2026-12-26:** Replica note aligned with scale-to-zero and
+  at most two replicas ([ADR-0015]); backplane in [ADR-0014].
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0003]: 0003-no-outbox.md

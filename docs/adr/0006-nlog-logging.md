@@ -17,8 +17,7 @@ membership events). The two realistic options are:
    maintained, first-class `ILogger` integration.
 
 The maintainer has stronger NLog experience and prefers a
-config-file-driven setup so log targets / levels can be tuned in
-deployed environments without a redeploy.
+config-file-driven setup for log targets and levels.
 
 ## Decision
 
@@ -35,7 +34,9 @@ backend).
 ## Consequences
 
 - **Positive:**
-  - `nlog.config` is editable in deployment without a rebuild.
+  - `nlog.config` keeps logging config out of C# code (in the
+    immutable Phase 5 container image, changes need a rebuild
+    unless an external file is mounted over it).
   - Domain code stays vendor-neutral (`ILogger<T>` only) — the
     provider could be swapped later with zero code changes.
   - Matches the maintainer's existing muscle memory →
@@ -69,13 +70,9 @@ backend).
 - [ADR-0001]: Modular monolith — explains why we only pick one
   logging stack for the whole process.
 
-## Corrections
+## Amendments
 
-- **2026-12-31:** the context and consequences state that
-  `nlog.config` can be edited in deployment without a rebuild or
-  redeploy. Since Phase 5 packages the host in an immutable
-  chiseled container image (`Dockerfile`), changing `nlog.config`
-  requires a new image build unless an external file is mounted
-  over it. The decision itself is unchanged.
+- **2026-12-31:** Updated `nlog.config` note for the immutable
+  Phase 5 container image (changes need a rebuild or mount).
 
 [ADR-0001]: 0001-modular-monolith.md

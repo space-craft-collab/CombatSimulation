@@ -58,7 +58,7 @@ migrates it on startup, exactly as a local Development run does.
     since every test now uses a container. It is renamed
     `Category=Integration`. It marks the slow end-to-end
     scenarios that start containers of their own, and CI runs
-    them in the non-required `integration` job.
+    them in the required `integration` job.
   - Tests that write to the cold store keep their data apart by
     database (one per host), or by unique ids within one.
 
@@ -85,17 +85,12 @@ migrates it on startup, exactly as a local Development run does.
 - Microsoft Learn, "Choosing a testing strategy" (EF Core) —
   testing against the production database system.
 
-## Corrections
+## Amendments
 
-- **2026-11-21:** the context and the reference list credited
-  "one schema per module" to [ADR-0001] and [ADR-0008]. ADR-0001
-  only rules out a shared `DbContext`, and ADR-0008 does not
-  mention schemas; the schema per module is stated here. The
-  decision itself is unchanged.
-- **2026-11-21:** the consequences call `integration` a
-  non-required job. That was true when this ADR was accepted;
-  since this date the ruleset on `main` requires `integration`
-  as well as `build-test`. The decision itself is unchanged.
+- **2026-11-21:** Attributed "one schema per module" here rather
+  than to [ADR-0001] / [ADR-0008].
+- **2026-11-21:** `integration` CI job changed from non-required
+  to required on `main`.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0008]: 0008-shared-layer-split.md

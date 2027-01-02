@@ -86,6 +86,10 @@ this file's history ([Phases 0–3][full-changelog],
   grain observers carry round deltas between silos.
 - [ADR-0015](docs/adr/0015-deployment.md) (Proposed): released
   by version tag, scaled to zero, at most two replicas.
+- ADR convention: factual fixes and non-breaking detail updates
+  in `Accepted` ADRs are edited directly in the body text, with
+  a short dated log under `## Amendments`
+  ([conventions](docs/adr/README.md#conventions)).
 
 ### Between phases — Maintenance, December 2026
 

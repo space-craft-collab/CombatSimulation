@@ -32,9 +32,10 @@ keep a session away from the browser.
 How the three parts talk:
 
 - The **browser** calls the AppHost directly, the HTTP API and
-  the SignalR hub alike. The AppHost admits the frontend's
-  origin through CORS (`Cors:AllowedOrigins`), without
-  credentials.
+  the SignalR hub alike. With separate origins (local dev),
+  the AppHost admits the frontend through CORS
+  (`Cors:AllowedOrigins`), without credentials; in Azure,
+  one shared origin routed by path needs no CORS ([ADR-0014]).
 - The **SvelteKit server** calls the same API while it renders
   a page. `load` functions use the public API URL everywhere;
   on the server a `handleFetch` hook redirects those calls to
@@ -51,7 +52,7 @@ Settled at the start of Phase 4 (2026-11-21):
   the host's network, so it reaches the AppHost on
   `localhost` without that host listening beyond loopback.
 - **npm dependencies are pinned to exact versions**, a
-  release must be a week old, no package runs an install
+  release must be two weeks old, no package runs an install
   script, and the lockfile is checked for known malware
   before anything is installed. The steps are in
   `CONTRIBUTING.md`.
@@ -60,19 +61,12 @@ Settled at the start of Phase 4 (2026-11-21):
   tool and the Node image has no .NET SDK; CI generates it
   again and fails when the two differ.
 - **Styling: Tailwind CSS.** Monsters are drawn as inline
-  SVG, and the layout is built for a phone-width screen
-  first. Amended on 2026-11-22: each arena has a picture,
-  AI-generated (Nano Banana) and stored as WebP under
-  `frontend/src/lib/assets`. The pictures ship with the
-  frontend and are mapped by arena id; the API does not
-  serve them, and an arena without one stays plain.
-  Badges, health bars and icons stay SVG/CSS. A portrait
-  per species was planned to follow and deferred on
-  2026-11-23: the inline-SVG monsters hold up next to the
-  arena pictures. Dropped on 2026-11-24: the monsters stay
-  inline SVG, also on the battle's stage, where a portrait
-  would need a transparent background the generator does
-  not give.
+  SVG (including on the battle stage), and the layout is
+  built for a phone-width screen first. Each arena has an
+  AI-generated WebP picture under `frontend/src/lib/assets`,
+  mapped by arena id (the API does not serve them; an arena
+  without one stays plain). Badges, health bars and icons
+  stay SVG/CSS.
 - **Player identity until Phase 6:** a nickname the visitor
   types on the first visit, kept in `localStorage`. It is
   the client-chosen player id the API already takes, so
@@ -187,17 +181,14 @@ production image.
 - [SvelteKit `adapter-node`](https://svelte.dev/docs/kit/adapter-node).
 - [Kiota](https://learn.microsoft.com/openapi/kiota/overview).
 
-## Corrections
+## Amendments
 
-- **2026-12-24:** the decision says a release must be a week
-  old. That was true when this ADR was accepted; since this
-  date it is two weeks. The decision itself, to let a release
-  age before it is used, is unchanged.
-- **2026-12-26:** an addition, not a mistake: the CORS rule above
-  is right for two addresses, as the code has it and development
-  uses it. For Azure, [ADR-0014] plans one shared address, routed
-  by path, where the browser needs no CORS. It still calls the API
-  and the hub directly; the decision itself is unchanged.
+- **2026-11-24:** Dropped planned per-species portraits;
+  monsters stay inline SVG on the battle stage.
+- **2026-12-24:** Minimum npm release age raised from one week
+  to two weeks.
+- **2026-12-26:** Clarified that Azure uses one shared origin
+  routed by path (no CORS needed, [ADR-0014]).
 
 [ADR-0002]: 0002-orleans-cohosted.md
 [ADR-0014]: 0014-orleans-backplane.md

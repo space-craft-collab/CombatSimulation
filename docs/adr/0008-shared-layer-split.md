@@ -101,28 +101,13 @@ they require. That Orleans reference deliberately stays out of
 - [ADR-0009]: Per-module internal structure — the layers above are
   folders in one module project, enforced by an architecture test.
 
-## Corrections
+## Amendments
 
-- **2026-11-21:** the description of `Shared.Infrastructure`
-  no longer lists Azure Table Storage / Orleans wiring or an
-  Orleans reference. That wiring was never built there: it
-  lives in the `AppHost`, the composition root, so no module
-  picks up Orleans through the shared layer ([ADR-0005]). The
-  decision itself is unchanged.
-- **2026-12-26:** the layer table allowed a `.Contracts`
-  reference to `Features` only. `Domain` and `Infrastructure`
-  use them too: the combat rules take `Element` and
-  `AbilityEffect` from `Catalog.Contracts`, and the EF
-  configurations take the id length from `Players.Contracts`. A
-  copy of those types per module would only have to be kept in
-  step. The contracts carry no framework, which an architecture
-  test checks, so `Domain` stays free of infrastructure. The
-  decision itself, the split into two assemblies, is unchanged.
-- **2026-12-26:** `Shared.Kernel` was described by types it
-  never got (`Result<T>`, `Entity`, `ValueObject`,
-  `AggregateRoot`). It holds no code yet, because no primitive
-  is needed by several modules; the project stays as the place
-  for one. The decision itself is unchanged.
+- **2026-11-21:** Removed Orleans/Table Storage wiring from
+  `Shared.Infrastructure` (lives in `AppHost`).
+- **2026-12-26:** Allowed `Domain` and `Infrastructure` to
+  reference `.Contracts` in the layer table.
+- **2026-12-26:** Noted that `Shared.Kernel` is still empty.
 
 [ADR-0001]: 0001-modular-monolith.md
 [ADR-0005]: 0005-inter-module-services.md
