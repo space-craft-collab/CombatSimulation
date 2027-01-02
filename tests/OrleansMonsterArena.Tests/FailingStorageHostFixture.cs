@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Orleans.Storage;
 
 namespace OrleansMonsterArena.Tests;
@@ -24,13 +25,19 @@ public sealed class FailingStorageHostFixture(SqlServerFixture sql) : IAsyncDisp
     /// The host's services; the host boots on first use.
     /// </summary>
     public IServiceProvider Services => (_failing ??= _host.WithWebHostBuilder(builder =>
-        builder.ConfigureTestServices(WrapGrainStorage))).Services;
+        builder.ConfigureTestServices(ConfigureServices))).Services;
 
     /// <summary>
     /// The storage every grain of the host persists to.
     /// </summary>
     internal FailingGrainStorage Storage =>
         (FailingGrainStorage)Services.GetRequiredKeyedService<IGrainStorage>(StorageName);
+
+    /// <summary>
+    /// The controllable clock the battle grains read from.
+    /// </summary>
+    internal ShiftableTimeProvider Clock =>
+        (ShiftableTimeProvider)Services.GetRequiredService<TimeProvider>();
 
     /// <summary>
     /// Shuts the host back down.
@@ -46,8 +53,10 @@ public sealed class FailingStorageHostFixture(SqlServerFixture sql) : IAsyncDisp
         await _host.DisposeAsync();
     }
 
-    private static void WrapGrainStorage(IServiceCollection services)
+    private static void ConfigureServices(IServiceCollection services)
     {
+        services.Replace(ServiceDescriptor.Singleton<TimeProvider, ShiftableTimeProvider>());
+
         var registered = services.Single(service =>
             service.ServiceType == typeof(IGrainStorage) && Equals(service.ServiceKey, StorageName));
         var create = registered.KeyedImplementationFactory

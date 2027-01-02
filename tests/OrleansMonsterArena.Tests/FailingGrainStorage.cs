@@ -20,6 +20,12 @@ internal sealed class FailingGrainStorage(IGrainStorage inner) : IGrainStorage
     public bool HasFailed => _failNext.IsEmpty;
 
     /// <summary>
+    /// Lets the next read of a state fail before anything is loaded.
+    /// </summary>
+    /// <param name="stateName">The name of the persistent state.</param>
+    public void FailNextRead(string stateName) => _failNext[(nameof(ReadStateAsync), stateName)] = true;
+
+    /// <summary>
     /// Lets the next write of a state fail before anything is stored.
     /// </summary>
     /// <param name="stateName">The name of the persistent state.</param>
@@ -33,7 +39,9 @@ internal sealed class FailingGrainStorage(IGrainStorage inner) : IGrainStorage
 
     /// <inheritdoc />
     public Task ReadStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>
-        inner.ReadStateAsync(stateName, grainId, grainState);
+        IsToFail(nameof(ReadStateAsync), stateName)
+            ? Task.FromException(new IOException($"The read of '{stateName}' failed."))
+            : inner.ReadStateAsync(stateName, grainId, grainState);
 
     /// <inheritdoc />
     public Task WriteStateAsync<T>(string stateName, GrainId grainId, IGrainState<T> grainState) =>

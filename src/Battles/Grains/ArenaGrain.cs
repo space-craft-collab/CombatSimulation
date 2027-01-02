@@ -54,7 +54,15 @@ internal sealed class ArenaGrain(
         if (finished.Count > 0)
         {
             finished.ForEach(battle => state.State.Battles.Remove(battle.BattleId));
-            await state.WriteStateAsync();
+            try
+            {
+                await state.WriteStateAsync();
+            }
+            catch
+            {
+                finished.ForEach(battle => state.State.Battles.Add(battle.BattleId));
+                throw;
+            }
         }
 
         return [.. states

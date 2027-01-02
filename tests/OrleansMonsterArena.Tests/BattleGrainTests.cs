@@ -303,6 +303,48 @@ public sealed class BattleGrainTests(AppHostFixture host)
     }
 
     [Fact]
+    public async Task StartAsync_BlankArenaOrDefaultParticipantsOrNullEntry_ThrowsArgumentException()
+    {
+        // Arrange
+        var blankArena = new BattleSetup("   ", OneVsOne);
+        var defaultParticipants = new BattleSetup("volcano", default);
+        ImmutableArray<ParticipantSetup> withNull = [OneVsOne[0], null!];
+        ImmutableArray<ParticipantSetup> blankParticipant = [new(" ", false, ["lava-crab"]), OneVsOne[1]];
+        ImmutableArray<ParticipantSetup> blankSpecies = [new("player-1", false, [" "]), OneVsOne[1]];
+
+        // Act + Assert
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid()).StartAsync(blankArena));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid()).StartAsync(defaultParticipants));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid()).StartAsync(new BattleSetup("volcano", withNull)));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid()).StartAsync(new BattleSetup("volcano", blankParticipant)));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid()).StartAsync(new BattleSetup("volcano", blankSpecies)));
+    }
+
+    [Fact]
+    public async Task OpenAndJoinAsync_BlankParticipantOrSpeciesId_ThrowsArgumentException()
+    {
+        // Arrange
+        var openBattle = Grains.GetGrain<ILiveBattleGrain>(await NewArena().OpenBattleAsync(Host));
+
+        // Act + Assert
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid())
+                .OpenAsync("volcano", new ParticipantSetup(" ", false, ["lava-crab"])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Grains.GetGrain<ILiveBattleGrain>(Guid.NewGuid())
+                .OpenAsync("volcano", new ParticipantSetup("player-1", false, [null!])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => openBattle.JoinAsync(new ParticipantSetup(" ", false, ["ember-fox"])));
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => openBattle.JoinAsync(new ParticipantSetup("player-2", false, [""])));
+    }
+
+    [Fact]
     public async Task CreateBattleAsync_BotVsBot_PlaysToTheEndOnItsOwn()
     {
         // Arrange

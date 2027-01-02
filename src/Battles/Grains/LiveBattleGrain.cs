@@ -95,13 +95,21 @@ internal sealed class LiveBattleGrain(
             teams.Add((participant, await ResolveTeamAsync(participant)));
         }
 
-        foreach (var (participant, species) in teams)
+        try
         {
-            await AddParticipantAsync(participant, species);
-        }
+            foreach (var (participant, species) in teams)
+            {
+                await AddParticipantAsync(participant, species);
+            }
 
-        Battle.ArenaId = setup.ArenaId;
-        await BeginAsync();
+            Battle.ArenaId = setup.ArenaId;
+            await BeginAsync();
+        }
+        catch
+        {
+            await RollbackAsync(clearMonstersFromSlot: 0);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -116,12 +124,21 @@ internal sealed class LiveBattleGrain(
         }
 
         ValidateTeam(host, nameof(host));
+        var species = await ResolveTeamAsync(host);
 
-        await AddParticipantAsync(host, await ResolveTeamAsync(host));
-        Battle.ArenaId = arenaId;
-        Battle.Status = BattleStatus.WaitingForPlayers;
-        await ArmDeadlineAsync(timing.Value.JoinDeadline);
-        await state.WriteStateAsync();
+        try
+        {
+            await AddParticipantAsync(host, species);
+            Battle.ArenaId = arenaId;
+            Battle.Status = BattleStatus.WaitingForPlayers;
+            await ArmDeadlineAsync(timing.Value.JoinDeadline);
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            await RollbackAsync(clearMonstersFromSlot: 0);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -135,8 +152,20 @@ internal sealed class LiveBattleGrain(
             throw new ArgumentException($"'{participant.ParticipantId}' already takes part.", nameof(participant));
         }
 
-        await AddParticipantAsync(participant, await ResolveTeamAsync(participant));
-        await BeginAsync();
+        var species = await ResolveTeamAsync(participant);
+        var slotsBefore = Battle.Combatants.Count;
+
+        try
+        {
+            await AddParticipantAsync(participant, species);
+            await BeginAsync();
+        }
+        catch
+        {
+            await RollbackAsync(clearMonstersFromSlot: slotsBefore);
+            throw;
+        }
+
         await NotifyStartedAsync(Snapshot());
     }
 
@@ -150,7 +179,17 @@ internal sealed class LiveBattleGrain(
         Battle.PendingActions[action.ParticipantId] = action;
         if (Battle.PendingActions.Count != HumanSidesStanding().Count)
         {
-            await state.WriteStateAsync();
+            try
+            {
+                await state.WriteStateAsync();
+            }
+            catch
+            {
+                Battle.PendingActions.Remove(action.ParticipantId);
+                await RollbackAsync();
+                throw;
+            }
+
             return;
         }
 
@@ -226,9 +265,19 @@ internal sealed class LiveBattleGrain(
 
         if (Battle.Status == BattleStatus.WaitingForPlayers || Battle.PendingActions.Count == 0)
         {
-            Battle.Status = BattleStatus.Completed;
-            await ScheduleNextRoundAsync();
-            await state.WriteStateAsync();
+            try
+            {
+                Battle.Status = BattleStatus.Completed;
+                await PrepareNextRoundAsync();
+                await state.WriteStateAsync();
+            }
+            catch
+            {
+                await RollbackAsync();
+                throw;
+            }
+
+            await CompleteScheduleAsync();
             await NotifyRoundResolvedAsync(Battle.Round, []);
             _observers.Clear();
             await HandOverAsync();
@@ -278,7 +327,9 @@ internal sealed class LiveBattleGrain(
 
     private static void ValidateSetup(BattleSetup setup)
     {
-        if (setup.Participants.Length < 2)
+        ArgumentException.ThrowIfNullOrWhiteSpace(setup.ArenaId, nameof(setup));
+
+        if (setup.Participants.IsDefault || setup.Participants.Length < 2)
         {
             throw new ArgumentException("A battle needs at least two participants.", nameof(setup));
         }
@@ -296,9 +347,24 @@ internal sealed class LiveBattleGrain(
 
     private static void ValidateTeam(ParticipantSetup participant, string paramName)
     {
+        if (participant is null)
+        {
+            throw new ArgumentException("Participants must not be null.", paramName);
+        }
+
+        if (string.IsNullOrWhiteSpace(participant.ParticipantId))
+        {
+            throw new ArgumentException("Participant id must not be blank.", paramName);
+        }
+
         if (participant.MonsterSpeciesIds.IsDefaultOrEmpty)
         {
             throw new ArgumentException("Every participant needs at least one monster.", paramName);
+        }
+
+        if (participant.MonsterSpeciesIds.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new ArgumentException("Monster species ids must not be blank.", paramName);
         }
     }
 
@@ -359,8 +425,9 @@ internal sealed class LiveBattleGrain(
     {
         Battle.Status = BattleStatus.InProgress;
         Battle.Round = 1;
-        await ScheduleNextRoundAsync();
+        await PrepareNextRoundAsync();
         await state.WriteStateAsync();
+        await CompleteScheduleAsync();
     }
 
     private void ValidateAction(BattleAction action)
@@ -421,7 +488,7 @@ internal sealed class LiveBattleGrain(
         try
         {
             roundEvents = await ResolveRoundAsync();
-            await ScheduleNextRoundAsync();
+            await PrepareNextRoundAsync();
             await state.WriteStateAsync();
             _monstersInDoubt = false;
         }
@@ -431,12 +498,11 @@ internal sealed class LiveBattleGrain(
             // round put them; the next round tells every one of them
             // again.
             _monstersInDoubt = true;
-            StopBotLoop();
-            await state.ReadStateAsync();
-            ResumeBotLoop();
+            await RollbackAsync();
             throw;
         }
 
+        await CompleteScheduleAsync();
         await NotifyRoundResolvedAsync(round, roundEvents);
 
         if (Battle.Status == BattleStatus.Completed)
@@ -697,32 +763,101 @@ internal sealed class LiveBattleGrain(
     }
 
     /// <summary>
-    /// Arms what drives the next round: a deadline reminder while a
-    /// human side is standing, the bot loop and its wake-up reminder
-    /// once only bots are left, and nothing after the battle completed.
+    /// Updates the deadline field and registers any needed reminder
+    /// before the state is written. Unregistering a completed battle's
+    /// reminder and starting the in-memory bot loop wait for
+    /// <see cref="CompleteScheduleAsync"/> so a failed write neither
+    /// drops an active reminder nor starts a stray timer.
     /// </summary>
-    private async Task ScheduleNextRoundAsync()
+    private async Task PrepareNextRoundAsync()
     {
         if (Battle.Status != BattleStatus.InProgress)
         {
             StopBotLoop();
             Battle.TurnDeadline = null;
-            await UnregisterReminderAsync();
         }
         else if (OnlyBotsPlay())
         {
-            // Once is enough: the reminder repeats by itself, and it is
-            // stored before the loop first runs.
             if (_botLoop is null)
             {
                 Battle.TurnDeadline = null;
                 await this.RegisterOrUpdateReminder(BattleReminder, ReminderPeriod, ReminderPeriod);
-                StartBotLoop();
             }
         }
         else
         {
             await ArmDeadlineAsync(timing.Value.TurnDeadline);
+        }
+    }
+
+    /// <summary>
+    /// Applies the post-write side effects of the next round's
+    /// schedule: unregisters the reminder once the battle completed
+    /// (best-effort; a stray tick cleans itself up) or starts the bot
+    /// loop once only bots are left.
+    /// </summary>
+    private async Task CompleteScheduleAsync()
+    {
+        if (Battle.Status != BattleStatus.InProgress)
+        {
+            await TryUnregisterReminderAsync();
+        }
+        else if (OnlyBotsPlay())
+        {
+            StartBotLoop();
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "A failed reminder unregister must not block observers or cold-store hand-over; "
+            + "the next tick sees the completed/cleared state and unregisters itself.")]
+    private async Task TryUnregisterReminderAsync()
+    {
+        try
+        {
+            await UnregisterReminderAsync();
+        }
+        catch (Exception exception)
+        {
+            Log.ReminderCleanupFailed(logger, exception, this.GetPrimaryKey());
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Rollback runs inside a catch block; any secondary failure must not hide the original error "
+            + "and deactivates the grain so Orleans reloads clean state from storage.")]
+    private async Task RollbackAsync(int? clearMonstersFromSlot = null)
+    {
+        StopBotLoop();
+
+        if (clearMonstersFromSlot is { } firstNewSlot)
+        {
+            for (var slot = firstNewSlot; slot < Battle.Combatants.Count; slot++)
+            {
+                try
+                {
+                    await Monster(slot).ClearAsync();
+                }
+                catch (Exception exception)
+                {
+                    Log.MonsterRollbackFailed(logger, exception, this.GetPrimaryKey(), slot);
+                }
+            }
+        }
+
+        try
+        {
+            await state.ReadStateAsync();
+            ResumeBotLoop();
+        }
+        catch (Exception exception)
+        {
+            Log.RollbackFailed(logger, exception, this.GetPrimaryKey());
+            DeactivateOnIdle();
         }
     }
 

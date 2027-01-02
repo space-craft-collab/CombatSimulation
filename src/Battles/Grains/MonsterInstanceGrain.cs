@@ -29,7 +29,16 @@ internal sealed class MonsterInstanceGrain(
 
         state.State.Stats = stats;
         state.State.HitPoints = stats.MaxHitPoints;
-        await state.WriteStateAsync();
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            state.State.Stats = null;
+            state.State.HitPoints = 0;
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -39,8 +48,17 @@ internal sealed class MonsterInstanceGrain(
         var stats = RequireStats();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(hitPoints, stats.MaxHitPoints);
 
+        var previous = state.State.HitPoints;
         state.State.HitPoints = hitPoints;
-        await state.WriteStateAsync();
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            state.State.HitPoints = previous;
+            throw;
+        }
 
         return new MonsterSnapshot(stats.SpeciesId, state.State.HitPoints, stats.MaxHitPoints);
     }
@@ -56,7 +74,11 @@ internal sealed class MonsterInstanceGrain(
     /// <inheritdoc />
     public async Task ClearAsync()
     {
-        await state.ClearStateAsync();
+        if (state.RecordExists || state.State.Stats is not null)
+        {
+            await state.ClearStateAsync();
+        }
+
         DeactivateOnIdle();
     }
 
