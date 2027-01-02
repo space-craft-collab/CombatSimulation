@@ -17,7 +17,8 @@ namespace OrleansMonsterArena.Tests;
 /// </summary>
 /// <param name="host">The host whose grain storage fails on request.</param>
 [Collection(IntegrationCollectionDefinition.Name)]
-public sealed class StorageFailureTests(FailingStorageHostFixture host) : IClassFixture<FailingStorageHostFixture>
+public sealed class StorageFailureTests(FailingStorageHostFixture host)
+    : IClassFixture<FailingStorageHostFixture>, IDisposable
 {
     private const string BattleState = "battle";
 
@@ -28,6 +29,13 @@ public sealed class StorageFailureTests(FailingStorageHostFixture host) : IClass
     private IGrainFactory Grains => host.Services.GetRequiredService<IGrainFactory>();
 
     private GrainBattleDriver Driver => new(host.Services);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        host.Storage.Reset();
+        host.Clock.Reset();
+    }
 
     [Fact]
     public async Task SubmitActionAsync_RoundCannotBeStored_LeavesTheBattleWhereItStood()
@@ -77,11 +85,12 @@ public sealed class StorageFailureTests(FailingStorageHostFixture host) : IClass
     [Fact]
     public async Task BotLoop_RoundCannotBeStored_PlaysOnToTheEnd()
     {
-        // Arrange
+        // Arrange: skip the initial StartAsync write so the first
+        // bot-loop round fails deterministically regardless of timing.
+        host.Storage.FailNextWrite(BattleState, skip: 1);
         var battleId = await CreateAsync(new("bot-1", true, Pair), new("bot-2", true, Pair));
 
         // Act
-        host.Storage.FailNextWrite(BattleState);
         var end = await Driver.WaitForAsync(battleId, battle => battle.Status == BattleStatus.Completed);
 
         // Assert

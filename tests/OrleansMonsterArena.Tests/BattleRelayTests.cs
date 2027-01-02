@@ -375,6 +375,71 @@ public sealed class BattleRelayTests
         Assert.Equal(0, unsubscribeCalls);
     }
 
+    [Fact]
+    public async Task OnDisconnectedAsync_LastWatcherDisconnects_UnsubscribesFromGrainAndStopsRenewing()
+    {
+        // Arrange
+        var battleId = Guid.NewGuid();
+        var subscribeCalls = 0;
+        var unsubscribeCalls = 0;
+        var relay = CreateRelay(
+            subscribe: (id, _) =>
+            {
+                Interlocked.Increment(ref subscribeCalls);
+                return Task.FromResult(LiveState(id, round: 1));
+            },
+            unsubscribe: (_, _) =>
+            {
+                Interlocked.Increment(ref unsubscribeCalls);
+                return Task.CompletedTask;
+            });
+
+        await relay.WatchAsync(battleId, "conn-1", Cancellation);
+
+        // Act
+        await relay.OnDisconnectedAsync("conn-1");
+        await relay.RenewAllAsync(Cancellation);
+
+        // Assert
+        Assert.Equal(1, unsubscribeCalls);
+        Assert.Equal(1, subscribeCalls);
+    }
+
+    [Fact]
+    public async Task OnDisconnectedAsync_ConnectionWatchingMultipleBattles_UnsubscribesOnlyEmptyBattles()
+    {
+        // Arrange: conn-1 watches battle1 (alone) and battle2 (shared with conn-2).
+        var battle1 = Guid.NewGuid();
+        var battle2 = Guid.NewGuid();
+        var unsubscribed = new ConcurrentBag<Guid>();
+        var deltas = new ConcurrentQueue<BattleEventDto>();
+        var relay = CreateRelay(
+            unsubscribe: (id, _) =>
+            {
+                unsubscribed.Add(id);
+                return Task.CompletedTask;
+            },
+            publishDelta: delta =>
+            {
+                deltas.Enqueue(delta);
+                return Task.CompletedTask;
+            });
+
+        await relay.WatchAsync(battle1, "conn-1", Cancellation);
+        await relay.WatchAsync(battle2, "conn-1", Cancellation);
+        await relay.WatchAsync(battle2, "conn-2", Cancellation);
+
+        // Act
+        await relay.OnDisconnectedAsync("conn-1");
+        await relay.OnRoundResolvedAsync(RoundDelta(battle1, round: 1, BattleStatus.InProgress));
+        await relay.OnRoundResolvedAsync(RoundDelta(battle2, round: 1, BattleStatus.InProgress));
+
+        // Assert: battle1 unsubscribed and stops publishing; battle2 stays live for conn-2.
+        Assert.Equal([battle1], unsubscribed);
+        var delivered = Assert.Single(deltas);
+        Assert.Equal(battle2, delivered.BattleId);
+    }
+
     private static BattleRelay CreateRelay(
         Func<Guid, IBattleObserver, Task<BattleState>>? subscribe = null,
         Func<Guid, IBattleObserver, Task>? unsubscribe = null,
