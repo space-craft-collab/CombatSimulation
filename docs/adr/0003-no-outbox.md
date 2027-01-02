@@ -9,16 +9,30 @@
 When a battle completes, the `LiveBattleGrain` must
 
 1. write a snapshot to Azure SQL (cold path via EF Core),
-2. clear its hot state, and
-3. deactivate itself.
+2. report a decided outcome to `IPlayerStatsService`,
+3. clear its hot state, and
+4. deactivate itself.
 
 The grain's state lives in Azure Table Storage (hot path); the
 snapshot lives in Azure SQL — two storage systems, so there is
-no single transaction across them. A textbook fix would be a
-**transactional outbox**: write `BattleCompleted` to an outbox
-table inside the cold-path SQL transaction, then ship it via a
-worker. That guarantees at-least-once delivery even if the silo
-crashes mid-handoff.
+no single transaction across them. Making the full handoff
+crash-safe takes two pieces:
+
+- **Source side (hot → cold):** a persistent Orleans reminder
+  (or retry loop) driven from the completed grain state that
+  retries an idempotent SQL write until it commits. This covers
+  a crash between saving the final round in Table Storage and
+  writing the snapshot to SQL.
+- **Cold side (transactional outbox):** inside the cold-path
+  SQL transaction, write a `BattleCompleted` entry to an outbox
+  table alongside the snapshot; a background worker then
+  delivers it at-least-once to run the follow-up work (updating
+  player stats and clearing the hot state in Table Storage).
+
+A SQL outbox alone only protects everything *after* the SQL
+commit, not the hop from Table Storage into SQL. Together, both
+pieces guarantee the handoff completes even if the silo crashes
+at any point mid-handoff.
 
 Azure Table Storage has no time-to-live: a row stays until
 someone deletes it, and Orleans does not delete grain state on
@@ -108,13 +122,15 @@ as an id that never existed, so:
     the fallback).
 - **Neutral / follow-ups:**
   - If the project ever evolves into something where lost
-    snapshots matter, add an outbox in the `Battles` module
-    only — no other module is affected.
+    snapshots matter, add a hot-side retry reminder plus an
+    outbox in the `Battles` module only — no other module is
+    affected.
 
 ## Alternatives considered
 
-- **Transactional outbox** — rejected: full implementation
-  (outbox table, dispatcher, dedup, retry policy, idempotency
+- **Transactional outbox (+ hot-side retry reminder)** —
+  rejected: full implementation (reminder for the hot→cold hop,
+  outbox table, dispatcher, dedup, retry policy, idempotency
   keys) costs days for a benefit the showcase doesn't need.
 - **Write the snapshot first, then store the completing round
   in grain state** — rejected: shifts the failure window but
@@ -139,6 +155,15 @@ as an id that never existed, so:
 - [ADR-0011]: SQL Server required — the tests write to a real
   cold store, which makes the failure path testable without a
   stub.
+
+## Amendments
+
+- **2027-01-02:** Clarified the two-step handoff boundary: a
+  SQL outbox alone only covers follow-up work after the SQL
+  commit (player stats update and hot-state cleanup), while the
+  initial hot→cold hop from Table Storage to SQL would also
+  require a source-side retry mechanism (e.g. a persistent
+  Orleans reminder).
 
 [ADR-0005]: 0005-inter-module-services.md
 [ADR-0010]: 0010-delegate-test-seams.md
