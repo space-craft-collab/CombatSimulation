@@ -12,7 +12,11 @@ function baseUrl(value: string): string {
 		throw new Error('must be an http(s) URL');
 	}
 
-	return value.replace(/\/+$/, '');
+	if (url.search || url.hash) {
+		throw new Error('must not contain a query or fragment');
+	}
+
+	return url.href.replace(/\/+$/, '');
 }
 
 export const variables = defineEnvVars({

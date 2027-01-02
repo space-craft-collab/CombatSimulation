@@ -25,12 +25,24 @@
 	// and start over when the page data does (another arena).
 	let team = $derived([...data.team]);
 	let difficulty = $derived<Difficulty>(data.difficulty);
-	// What is on its way: one request at a time.
-	let pending = $state<'bot' | 'human' | 'join' | null>(null);
-	let failure = $state<string | null>(null);
-	let joinFailure = $state<string | null>(null);
+	// What is on its way: one request at a time; resets when switching arenas.
+	let pending = $derived.by<'bot' | 'human' | 'join' | null>(() => {
+		void data.arena.id;
+		return null;
+	});
+	let failure = $derived.by<string | null>(() => {
+		void data.arena.id;
+		return null;
+	});
+	let joinFailure = $derived.by<string | null>(() => {
+		void data.arena.id;
+		return null;
+	});
 	// The open battle a join is on its way to.
-	let joiningId = $state<string | null>(null);
+	let joiningId = $derived.by<string | null>(() => {
+		void data.arena.id;
+		return null;
+	});
 
 	const ready = $derived(player.nickname !== null && team.length > 0);
 	const openBattles = $derived(new OpenBattleList(data.arena.id, data.openBattles));
@@ -90,6 +102,7 @@
 			return;
 		}
 
+		const arenaId = data.arena.id;
 		pending = kind;
 		failure = null;
 		joinFailure = null;
@@ -98,6 +111,10 @@
 			const battle = await request(player.nickname);
 			await goto(resolve('/battles/[battleId]', { battleId: battle.battleId }));
 		} catch (error) {
+			if (data.arena.id !== arenaId) {
+				return;
+			}
+
 			if (kind === 'join') {
 				joinFailure =
 					error instanceof ArenaApiError
@@ -109,8 +126,11 @@
 				failure =
 					error instanceof ArenaApiError ? error.message : 'The battle could not be started.';
 			}
-
-			pending = null;
+		} finally {
+			if (data.arena.id === arenaId) {
+				pending = null;
+				joiningId = null;
+			}
 		}
 	}
 </script>

@@ -78,6 +78,10 @@ describe('isSettled', () => {
 		expect(isSettled(dashboard(0, 0, []), PLAYER, null)).toBe(true);
 	});
 
+	it('is settled when the waited-for battle id is empty', () => {
+		expect(isSettled(dashboard(0, 0, []), PLAYER, '')).toBe(true);
+	});
+
 	it('is not settled while the battle is not in the history', () => {
 		expect(isSettled(dashboard(1, 0, [entry({ battleId: 'older' })]), PLAYER, 'b-1')).toBe(false);
 	});

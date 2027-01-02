@@ -64,10 +64,15 @@
 
 	$effect(() => () => playback.clear());
 
-	// The countdown's clock. It ticks in the browser only.
+	// The countdown's clock. It ticks in the browser only while a deadline is active.
 	let now = $state(Date.now());
 
 	$effect(() => {
+		if (battle.turnDeadline === null) {
+			return;
+		}
+
+		now = Date.now();
 		const timer = setInterval(() => (now = Date.now()), 250);
 
 		return () => clearInterval(timer);
@@ -86,12 +91,22 @@
 
 	// What the viewer tapped. A tapped monster that fell is replaced
 	// by the first one standing, so a move is always ready to send.
-	let pickedActor = $state<number | null>(null);
-	let pickedTarget = $state<number | null>(null);
+	// All selections start over when navigating to another battle.
+	let pickedActor = $derived.by<number | null>(() => {
+		void data.battle.battleId;
+		return null;
+	});
+	let pickedTarget = $derived.by<number | null>(() => {
+		void data.battle.battleId;
+		return null;
+	});
 	// A tapped ability holds for the round it was tapped in only: once
 	// used it is on cooldown, and the next round starts on the default
 	// again instead of jumping back to it the moment it is ready.
-	let pickedAbility = $state<{ abilityId: string; round: number } | null>(null);
+	let pickedAbility = $derived.by<{ abilityId: string; round: number } | null>(() => {
+		void data.battle.battleId;
+		return null;
+	});
 
 	const actor = $derived(pick(home, pickedActor));
 	const target = $derived(pick(away, pickedTarget));
@@ -124,7 +139,10 @@
 	// While the battle waits for players, its deadline is the join deadline.
 	const secondsLeft = $derived(secondsUntil(battle.turnDeadline, now));
 	// The bot the host may bring in instead of waiting.
-	let botDifficulty = $state<Difficulty>('Normal');
+	let botDifficulty = $derived.by<Difficulty>(() => {
+		void data.battle.battleId;
+		return 'Normal';
+	});
 	// On a phone, the log folds away while the battle runs: the stage
 	// shows the rounds, and the log would only push the page longer.
 	// A tap opens it; the battle's end opens it for good.

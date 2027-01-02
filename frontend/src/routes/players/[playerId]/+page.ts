@@ -18,7 +18,7 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
 		loadCatalog(fetch),
 		// The result panel names the battle just over, so it is
 		// counted by the time the dashboard shows.
-		loadDashboard(fetch, playerId, url.searchParams.get(AFTER_PARAM))
+		loadDashboard(fetch, playerId, url.searchParams.get(AFTER_PARAM) || null)
 	]);
 
 	return { playerId, arenas: catalog.arenas, ...dashboard };

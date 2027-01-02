@@ -107,7 +107,9 @@ export class LiveBattle {
 			hub.onReconnected(() => void this.#resync());
 			await this.#resync();
 		} catch {
-			this.#feed = 'offline';
+			if (!this.#disposed) {
+				this.#feed = 'offline';
+			}
 		}
 	}
 
@@ -117,16 +119,37 @@ export class LiveBattle {
 	 * @returns Whether the move was accepted; if not, `failure` says why.
 	 */
 	async act(participantId: string, move: Move): Promise<boolean> {
+		if (this.#submitting || this.#disposed) {
+			return false;
+		}
+
 		const round = this.#battle.round;
 		this.#submitting = true;
 		this.#failure = null;
 
 		try {
 			const after = await submitMove(this.#battle.battleId, participantId, move);
+
+			if (this.#disposed) {
+				return false;
+			}
+
 			this.#movedInRound = round;
 			this.#battle = newerOf(this.#battle, after);
+
+			if (
+				this.#battle.status === 'Completed' &&
+				this.#rounds.some((played) => played.round === this.#battle.round)
+			) {
+				void this.#disconnect().catch(() => {});
+			}
+
 			return true;
 		} catch (error) {
+			if (this.#disposed) {
+				return false;
+			}
+
 			if (error instanceof ArenaApiError && error.status === 409) {
 				// The round already has this side's move (sent before a
 				// reload), or the battle moved on meanwhile: the current
@@ -151,13 +174,27 @@ export class LiveBattle {
 	 * @returns Whether the bot took the seat; if not, `failure` says why.
 	 */
 	async seatBot(difficulty: Difficulty): Promise<boolean> {
+		if (this.#submitting || this.#disposed) {
+			return false;
+		}
+
 		this.#submitting = true;
 		this.#failure = null;
 
 		try {
-			this.#battle = newerOf(this.#battle, await seatBot(this.#battle.battleId, difficulty));
+			const started = await seatBot(this.#battle.battleId, difficulty);
+
+			if (this.#disposed) {
+				return false;
+			}
+
+			this.#battle = newerOf(this.#battle, started);
 			return true;
 		} catch (error) {
+			if (this.#disposed) {
+				return false;
+			}
+
 			if (error instanceof ArenaApiError && error.status === 409) {
 				// A human joined first, or the join deadline passed.
 				// Nothing to explain: the current state shows either.
@@ -176,27 +213,54 @@ export class LiveBattle {
 	/** Stops following the battle. */
 	async dispose(): Promise<void> {
 		this.#disposed = true;
-		await this.#hub?.stop();
+		await this.#disconnect();
+	}
+
+	async #disconnect(): Promise<void> {
+		const hub = this.#hub;
+		this.#hub = null;
+		await hub?.stop();
 	}
 
 	// Watching returns the full state: the starting point, and the
 	// way back after missed rounds.
 	async #resync(): Promise<void> {
-		if (!this.#hub) {
+		if (this.#disposed || !this.#hub) {
+			return;
+		}
+
+		if (this.#battle.status === 'Completed') {
+			void this.#disconnect().catch(() => {});
 			return;
 		}
 
 		try {
-			this.#battle = newerOf(this.#battle, await this.#hub.watch(this.#battle.battleId));
+			const latest = await this.#hub.watch(this.#battle.battleId);
+
+			if (this.#disposed) {
+				return;
+			}
+
+			this.#battle = newerOf(this.#battle, latest);
 			this.#feed = 'live';
+
+			if (this.#battle.status === 'Completed') {
+				void this.#disconnect().catch(() => {});
+			}
 		} catch {
-			this.#feed = 'offline';
+			if (!this.#disposed) {
+				this.#feed = 'offline';
+			}
 		}
 	}
 
 	// After a refusal: the battle's state from the hub, or over HTTP
 	// while there is no connection.
 	async #catchUp(): Promise<void> {
+		if (this.#disposed) {
+			return;
+		}
+
 		if (this.#hub) {
 			await this.#resync();
 			return;
@@ -205,7 +269,7 @@ export class LiveBattle {
 		try {
 			const current = await findBattle(globalThis.fetch, this.#battle.battleId);
 
-			if (current) {
+			if (current && !this.#disposed) {
 				this.#battle = newerOf(this.#battle, current);
 			}
 		} catch {
@@ -214,7 +278,7 @@ export class LiveBattle {
 	}
 
 	#onRoundResolved(battleEvent: BattleEvent): void {
-		if (battleEvent.battleId !== this.#battle.battleId) {
+		if (this.#disposed || battleEvent.battleId !== this.#battle.battleId) {
 			return;
 		}
 
@@ -237,11 +301,20 @@ export class LiveBattle {
 				// The HTTP response of the visitor's move was faster.
 				break;
 		}
+
+		// Once the battle ended and its final delta is in, the hub has nothing left to push.
+		if (this.#battle.status === 'Completed') {
+			void this.#disconnect().catch(() => {});
+		}
 	}
 
 	// An opponent joined the open battle, a human or the bot. The
 	// host's own request for the bot answers with the same state.
 	#onBattleStarted(started: Battle): void {
+		if (this.#disposed) {
+			return;
+		}
+
 		this.#battle = newerOf(this.#battle, started);
 	}
 }

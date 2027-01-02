@@ -89,7 +89,7 @@ export function summaryOf(record: PlayerRecord): { decided: number; winRate: num
  * @param afterId The battle just finished; null when there is none to wait for.
  */
 export function isSettled(dashboard: Dashboard, playerId: string, afterId: string | null): boolean {
-	if (afterId === null) {
+	if (!afterId) {
 		return true;
 	}
 

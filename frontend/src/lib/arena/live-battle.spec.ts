@@ -163,6 +163,35 @@ describe('LiveBattle.follow', () => {
 
 		expect(hub.stop).toHaveBeenCalledOnce();
 	});
+
+	it('closes the connection once watch reports a completed battle', async () => {
+		hub.watch.mockResolvedValueOnce(battle(3, { status: 'Completed', winnerId: PLAYER }));
+		const live = new LiveBattle(battle(1));
+
+		await live.follow();
+
+		expect(live.battle.status).toBe('Completed');
+		expect(live.feed).toBe('live');
+		expect(hub.stop).toHaveBeenCalledOnce();
+	});
+
+	it('ignores a failed watch when the page was left while resyncing', async () => {
+		let failWatch!: (error: Error) => void;
+		hub.watch.mockReturnValueOnce(
+			new Promise((_, reject) => {
+				failWatch = reject;
+			})
+		);
+		const live = new LiveBattle(battle(1));
+		const following = live.follow();
+		await vi.waitFor(() => expect(hub.watch).toHaveBeenCalledOnce());
+
+		await live.dispose();
+		failWatch(new Error('stopped'));
+		await following;
+
+		expect(live.feed).toBe('connecting');
+	});
 });
 
 describe('LiveBattle on a round delta', () => {
@@ -223,6 +252,41 @@ describe('LiveBattle on a round delta', () => {
 		hub.roundResolved(delta(0, { status: 'Completed', events: [] }));
 
 		expect(live.battle.status).toBe('Completed');
+		expect(live.rounds).toEqual([]);
+	});
+
+	it('closes the connection once the final round delta arrives', async () => {
+		const live = await followed(battle(1));
+
+		hub.roundResolved(delta(1, { status: 'Completed', winnerId: PLAYER }));
+
+		expect(live.battle.status).toBe('Completed');
+		expect(hub.stop).toHaveBeenCalledOnce();
+	});
+
+	it('waits for the final round delta before closing when act finishes first', async () => {
+		const live = await followed(battle(1));
+		vi.mocked(submitMove).mockResolvedValue(battle(1, { status: 'Completed', winnerId: PLAYER }));
+
+		await live.act(PLAYER, STRIKE);
+
+		expect(live.battle.status).toBe('Completed');
+		expect(hub.stop).not.toHaveBeenCalled();
+
+		hub.roundResolved(delta(1, { status: 'Completed', winnerId: PLAYER }));
+
+		expect(loggedRounds(live)).toEqual([1]);
+		expect(hub.stop).toHaveBeenCalledOnce();
+	});
+
+	it('ignores round deltas and battle-started events after disposal', async () => {
+		const live = await followed(battle(0, { status: 'WaitingForPlayers' }));
+		await live.dispose();
+
+		hub.battleStarted(battle(1));
+		hub.roundResolved(delta(1));
+
+		expect(live.battle.status).toBe('WaitingForPlayers');
 		expect(live.rounds).toEqual([]);
 	});
 });
@@ -350,6 +414,45 @@ describe('LiveBattle.act', () => {
 
 		expect(live.failure).toBe('The move could not be sent.');
 	});
+
+	it('ignores a second move while one is already in flight', async () => {
+		const live = await followed(battle(1));
+		let finish!: (value: Battle) => void;
+		vi.mocked(submitMove).mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			})
+		);
+
+		const first = live.act(PLAYER, STRIKE);
+		const second = await live.act(PLAYER, STRIKE);
+
+		expect(second).toBe(false);
+		expect(submitMove).toHaveBeenCalledOnce();
+		expect(live.submitting).toBe(true);
+
+		finish(battle(2));
+		expect(await first).toBe(true);
+		expect(live.submitting).toBe(false);
+	});
+
+	it('does not watch the stopped hub after a 409 on a disposed battle', async () => {
+		const live = await followed(battle(1));
+		let failMove!: (error: unknown) => void;
+		vi.mocked(submitMove).mockReturnValueOnce(
+			new Promise((_, reject) => {
+				failMove = reject;
+			})
+		);
+
+		const acting = live.act(PLAYER, STRIKE);
+		await live.dispose();
+		failMove(new ArenaApiError('too late', 409));
+
+		expect(await acting).toBe(false);
+		expect(hub.watch).toHaveBeenCalledOnce();
+		expect(findBattle).not.toHaveBeenCalled();
+	});
 });
 
 describe('LiveBattle.seatBot', () => {
@@ -387,5 +490,26 @@ describe('LiveBattle.seatBot', () => {
 
 		expect(live.failure).toBe('The arena cannot be reached right now.');
 		expect(live.battle.status).toBe('WaitingForPlayers');
+	});
+
+	it('ignores a second seatBot call while one is already in flight', async () => {
+		const live = await followed(open);
+		let finish!: (value: Battle) => void;
+		vi.mocked(seatBot).mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			})
+		);
+
+		const first = live.seatBot('Normal');
+		const second = await live.seatBot('Easy');
+
+		expect(second).toBe(false);
+		expect(seatBot).toHaveBeenCalledOnce();
+		expect(live.submitting).toBe(true);
+
+		finish(battle(1));
+		expect(await first).toBe(true);
+		expect(live.submitting).toBe(false);
 	});
 });
