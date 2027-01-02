@@ -7,6 +7,7 @@
 
 # Build, with the SDK. Everything here stays behind.
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS build
+ARG TARGETARCH=amd64
 WORKDIR /source
 
 # The project files alone first: the packages are restored again
@@ -15,11 +16,23 @@ WORKDIR /source
 # and warnings are errors.
 COPY .editorconfig global.json Directory.Build.props Directory.Packages.props ./
 COPY --parents src/*/*.csproj ./
-RUN dotnet restore src/AppHost --runtime linux-x64
+# Map Docker's TARGETARCH (amd64, arm64) to .NET's RID so ARM64
+# builds do not bundle linux-x64 native libraries.
+RUN case "$TARGETARCH" in \
+      amd64|"") rid=linux-x64 ;; \
+      arm64) rid=linux-arm64 ;; \
+      *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && dotnet restore src/AppHost --runtime "$rid"
 
 COPY src ./src
-RUN dotnet publish src/AppHost --no-restore --configuration Release \
-    --runtime linux-x64 --no-self-contained --output /app
+RUN case "$TARGETARCH" in \
+      amd64|"") rid=linux-x64 ;; \
+      arm64) rid=linux-arm64 ;; \
+      *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && dotnet publish src/AppHost --no-restore --configuration Release \
+      --runtime "$rid" --no-self-contained --output /app
 
 # Runtime: ASP.NET Core and the app, without shell or package
 # manager. "extra" brings the culture data SQL Server's client

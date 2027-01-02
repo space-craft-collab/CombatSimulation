@@ -26,21 +26,25 @@ public static class SiloStorageExtensions
     /// Registers the <c>Default</c> grain storage and the reminder
     /// service: Azure Table Storage when the
     /// <see cref="TableStorageConnectionName"/> connection string is
-    /// set, in-memory otherwise — the default for tests and a bare
-    /// <c>dotnet run</c>. On Table Storage a health check named
+    /// set, or in-memory in Development — the default for tests and a
+    /// bare <c>dotnet run</c>. Outside Development a missing setting
+    /// throws instead of silently starting an in-memory silo. On
+    /// Table Storage a health check named
     /// <see cref="HealthCheckName"/> is registered as well.
     /// </summary>
     /// <param name="silo">The silo being configured.</param>
     /// <param name="configuration">The host configuration.</param>
+    /// <param name="environment">The host environment; only
+    /// Development falls back to in-memory storage.</param>
     /// <returns>The same silo builder, for chaining.</returns>
-    public static ISiloBuilder AddArenaStorage(this ISiloBuilder silo, IConfiguration configuration)
+    public static ISiloBuilder AddArenaStorage(
+        this ISiloBuilder silo, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(silo);
-        ArgumentNullException.ThrowIfNull(configuration);
 
-        var connectionString = configuration.GetConnectionString(TableStorageConnectionName);
+        var connectionString = GetTableStorageConnectionString(configuration, environment);
 
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (connectionString is null)
         {
             return silo
                 .AddMemoryGrainStorage("Default")
@@ -65,5 +69,24 @@ public static class SiloStorageExtensions
                 options.DeleteStateOnClear = true;
             })
             .UseAzureTableReminderService(options => options.TableServiceClient = tables);
+    }
+
+    internal static string? GetTableStorageConnectionString(
+        IConfiguration configuration, IHostEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var connectionString = configuration.GetConnectionString(TableStorageConnectionName);
+        if (!string.IsNullOrWhiteSpace(connectionString))
+        {
+            return connectionString;
+        }
+
+        return environment.IsDevelopment()
+            ? null
+            : throw new InvalidOperationException(
+                $"The connection string '{TableStorageConnectionName}' is not set. "
+                + "Outside Development the silo requires Table Storage for clustering, grain state and reminders.");
     }
 }

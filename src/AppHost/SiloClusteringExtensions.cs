@@ -18,8 +18,10 @@ public static class SiloClusteringExtensions
     /// Registers the cluster membership: Azure Table Storage when the
     /// <see cref="SiloStorageExtensions.TableStorageConnectionName"/>
     /// connection string is set, so that every host on the same
-    /// account joins one cluster, and a single silo on localhost
-    /// otherwise — the same switch as grain state and reminders.
+    /// account joins one cluster, or a single silo on localhost in
+    /// Development — the same switch as grain state and reminders.
+    /// Outside Development a missing setting throws instead of
+    /// booting isolated replicas.
     /// </summary>
     /// <remarks>
     /// Several hosts on one machine need a port each
@@ -28,18 +30,17 @@ public static class SiloClusteringExtensions
     /// <param name="silo">The silo being configured.</param>
     /// <param name="configuration">The host configuration.</param>
     /// <param name="environment">The host environment; in Development
-    /// the silo listens on the loopback address only.</param>
+    /// the silo listens on the loopback address only and may fall
+    /// back to localhost clustering.</param>
     /// <returns>The same silo builder, for chaining.</returns>
     public static ISiloBuilder AddArenaClustering(
         this ISiloBuilder silo, IConfiguration configuration, IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(silo);
-        ArgumentNullException.ThrowIfNull(configuration);
-        ArgumentNullException.ThrowIfNull(environment);
 
-        var connectionString = configuration.GetConnectionString(SiloStorageExtensions.TableStorageConnectionName);
+        var connectionString = SiloStorageExtensions.GetTableStorageConnectionString(configuration, environment);
 
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (connectionString is null)
         {
             return silo.UseLocalhostClustering();
         }

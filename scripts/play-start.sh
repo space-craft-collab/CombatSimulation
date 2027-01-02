@@ -27,14 +27,24 @@ frontend_url=http://localhost:5173
 export MSSQL_SA_PASSWORD="${MSSQL_SA_PASSWORD:-Change-me-123}"
 
 apphost_running() {
-  [[ -f "$pid_file" ]] && kill -0 "$(<"$pid_file")" 2>/dev/null
+  [[ -f "$pid_file" ]] || return 1
+  local pid args
+  pid=$(<"$pid_file")
+  [[ $pid =~ ^[0-9]+$ ]] || return 1
+  # Verify process identity: the pid may have been reused since.
+  args=$(ps -o args= -p "$pid" 2>/dev/null || true)
+  [[ $args == *src/AppHost* ]]
 }
 
-# Polls a URL until it answers with a success status.
+# Polls a URL until it answers with a success status. An optional
+# liveness check stops waiting early when the process died.
 wait_for() {
-  local url=$1 seconds=$2
+  local url=$1 seconds=$2 alive_check=${3:-}
   for ((i = 0; i < seconds; i++)); do
-    curl --silent --fail --output /dev/null "$url" && return 0
+    curl --silent --fail --max-time 2 --output /dev/null "$url" && return 0
+    if [[ -n "$alive_check" ]] && ! "$alive_check"; then
+      return 1
+    fi
     sleep 1
   done
   return 1
@@ -49,7 +59,7 @@ echo "==> AppHost"
 if apphost_running; then
   echo "already running (pid $(<"$pid_file"))"
 else
-  if curl --silent --output /dev/null "$api_url/health"; then
+  if curl --silent --max-time 2 --output /dev/null "$api_url/health"; then
     echo "Something else already listens on $api_url." >&2
     exit 1
   fi
@@ -60,7 +70,9 @@ else
 
   # A session of its own: play-stop.sh ends `dotnet run` and the
   # host it started by signalling the whole process group.
-  ConnectionStrings__Sql="Server=localhost,1433;Database=OrleansMonsterArena;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True" \
+  # Quote the password per ADO.NET rules so semicolons or quotes work.
+  sql_password="\"${MSSQL_SA_PASSWORD//\"/\"\"}\""
+  ConnectionStrings__Sql="Server=localhost,1433;Database=OrleansMonsterArena;User Id=sa;Password=$sql_password;TrustServerCertificate=True" \
   ConnectionStrings__TableStorage="UseDevelopmentStorage=true" \
   Cors__AllowedOrigins__0="$frontend_url" \
     setsid dotnet run --no-build --project src/AppHost \
@@ -75,7 +87,7 @@ fi
 docker compose -f frontend/compose.yaml up -d frontend
 
 echo "==> Waiting for the AppHost"
-if ! wait_for "$api_url/health/ready" 120; then
+if ! wait_for "$api_url/health/ready" 120 apphost_running; then
   echo "The AppHost did not become ready. Last log lines:" >&2
   tail -n 30 "$log_file" >&2
   exit 1

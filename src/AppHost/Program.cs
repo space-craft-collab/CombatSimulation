@@ -18,7 +18,7 @@ builder.Services.AddArenaTelemetry(builder.Configuration, builder.Environment);
 builder.UseOrleans(silo =>
 {
     silo.AddArenaClustering(builder.Configuration, builder.Environment);
-    silo.AddArenaStorage(builder.Configuration);
+    silo.AddArenaStorage(builder.Configuration, builder.Environment);
 });
 
 builder.Services
@@ -44,6 +44,10 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 
 builder.Services.AddFrontendCors();
 
+// RFC 9457 error responses for unhandled exceptions and malformed
+// JSON payloads (matching the ValidationProblem endpoints).
+builder.Services.AddProblemDetails();
+
 // The checks themselves come with what they watch: one per module
 // database, and Table Storage when the silo persists to it.
 builder.Services.AddHealthChecks();
@@ -54,6 +58,13 @@ var app = builder.Build();
 // Outside Development no migration runs at startup, so check the
 // setting here instead of waiting for the first request to fail.
 _ = app.Configuration.GetRequiredSqlConnectionString();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler();
+}
+
+app.UseStatusCodePages();
 
 app.UseCors();
 

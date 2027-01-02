@@ -9,8 +9,10 @@ namespace OrleansMonsterArena.Tests;
 /// but alive. The host runs as Production, where it applies no
 /// migrations on startup and so boots without its database.
 /// </summary>
+/// <param name="azurite">The Table Storage required to boot in Production.</param>
 [Collection(IntegrationCollectionDefinition.Name)]
-public sealed class SqlOutageReadinessTests
+[Trait("Category", TestCategories.Integration)]
+public sealed class SqlOutageReadinessTests(AzuriteFixture azurite) : IClassFixture<AzuriteFixture>
 {
     // Nothing listens on port 1; the short connect timeout keeps
     // SQL Server's client from retrying for its default 15 seconds.
@@ -23,7 +25,8 @@ public sealed class SqlOutageReadinessTests
     public async Task GetHealthReady_SqlUnreachable_Returns503WhileLivenessReturns200()
     {
         // Arrange
-        await using var host = AppHostFixture.CreateFactory(UnreachableSql, string.Empty, TimeSpan.FromSeconds(15));
+        await using var host = AppHostFixture.CreateFactory(
+            UnreachableSql, azurite.ConnectionString, TimeSpan.FromSeconds(15));
         var production = host.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
         using var client = production.CreateClient();
 

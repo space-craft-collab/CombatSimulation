@@ -6,9 +6,20 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 /// answers a query. A failed or timed-out query surfaces as an
 /// exception, which the health check service reports as unhealthy.
 /// </summary>
-/// <param name="tables">The Table Storage account the silo persists to.</param>
-public sealed class TableStorageHealthCheck(TableServiceClient tables) : IHealthCheck
+public sealed class TableStorageHealthCheck : IHealthCheck
 {
+    private readonly TableServiceClient _tables;
+
+    /// <summary>
+    /// Creates the readiness check for the given Table Storage account.
+    /// </summary>
+    /// <param name="tables">The Table Storage account the silo persists to.</param>
+    public TableStorageHealthCheck(TableServiceClient tables)
+    {
+        ArgumentNullException.ThrowIfNull(tables);
+        _tables = tables;
+    }
+
     /// <inheritdoc />
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
@@ -16,7 +27,7 @@ public sealed class TableStorageHealthCheck(TableServiceClient tables) : IHealth
     {
         // The cheapest call the service has to answer: the first
         // page of the table list, one entry long.
-        await foreach (var _ in tables.QueryAsync(maxPerPage: 1, cancellationToken: cancellationToken).AsPages())
+        await foreach (var _ in _tables.QueryAsync(maxPerPage: 1, cancellationToken: cancellationToken).AsPages())
         {
             break;
         }

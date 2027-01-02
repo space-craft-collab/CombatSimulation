@@ -34,11 +34,17 @@ echo "==> AppHost"
 if [[ -f "$pid_file" ]]; then
   pid=$(<"$pid_file")
   # Only a process that still is the AppHost's `dotnet run`; the
-  # pid may have been reused since.
-  if ps -o args= -p "$pid" 2>/dev/null | grep -q 'src/AppHost'; then
+  # pid may have been reused since. Read into a variable instead of
+  # piping to grep -q to avoid SIGPIPE under pipefail.
+  args=""
+  if [[ $pid =~ ^[0-9]+$ ]]; then
+    args=$(ps -o args= -p "$pid" 2>/dev/null || true)
+  fi
+  if [[ $args == *src/AppHost* ]]; then
     # play-start.sh made it a process group leader, so the group
     # is `dotnet run` plus the host it started.
-    if [[ "$(ps -o pgid= -p "$pid" | tr -d ' ')" == "$pid" ]]; then
+    pgid=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)
+    if [[ $pgid == "$pid" ]]; then
       target="-$pid"
     else
       target="$pid"

@@ -64,6 +64,8 @@ docker stop --time 30 "$app" >/dev/null
 
 code=$(docker inspect --format '{{.State.ExitCode}}' "$app")
 [[ $code == 0 ]] || fail "the host ended with exit code $code when it was stopped"
-docker logs "$app" 2>&1 | grep --quiet 'Orleans Silo stopped' || fail "the silo did not sign off"
+# Capture logs first so grep --quiet never causes SIGPIPE under pipefail.
+logs=$(docker logs "$app" 2>&1)
+grep --quiet --fixed-strings 'Orleans Silo stopped' <<<"$logs" || fail "the silo did not sign off"
 
 echo "OK: runs as user $user, answers, and signs off when stopped."

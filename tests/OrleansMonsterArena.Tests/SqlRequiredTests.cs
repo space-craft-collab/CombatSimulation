@@ -17,8 +17,10 @@ public sealed class SqlRequiredTests
     [InlineData("Production")]
     public async Task BootHost_WithoutSqlConnectionString_ThrowsInvalidOperationException(string environment)
     {
-        // Arrange
-        await using var host = AppHostFixture.CreateFactory(string.Empty, string.Empty, TimeSpan.FromSeconds(15));
+        // Arrange: Production also requires TableStorage, so supply a
+        // syntactically valid one to isolate the Sql check.
+        var tableStorage = environment == "Production" ? "UseDevelopmentStorage=true" : string.Empty;
+        await using var host = AppHostFixture.CreateFactory(string.Empty, tableStorage, TimeSpan.FromSeconds(15));
         var configured = host.WithWebHostBuilder(builder => builder.UseEnvironment(environment));
 
         // Act

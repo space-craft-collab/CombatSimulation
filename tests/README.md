@@ -69,13 +69,16 @@ refreshing `docs/balance.md` are documented in
   - Fast failure & startup tests: `StorageFailureTests`
     (`FailingStorageHostFixture`),
     `HandOverStatsFailureTests`, `SqlRequiredTests`,
-    `SqlOutageReadinessTests`.
+    `TableStorageRequiredTests`,
+    `TableStorageHealthCheckTests`.
   - Slow end-to-end scenarios
     (`[Trait("Category", "Integration")]`) with their own
     Azurite containers: `HostRestartTests`,
     `HotColdBridgeTests`, `SiloCrashTests` (two silos,
     crashing a separate `AppHostProcess`),
-    `TableStorageOutageReadinessTests`.
+    `SqlOutageReadinessTests`,
+    `TableStorageOutageReadinessTests`,
+    `ProductionErrorHandlingTests`.
 - **Database migrations** — `ExactIdsMigrationTests` runs
   the `ExactIds` migrations against populated SQL
   databases on `SqlServerFixture`.
