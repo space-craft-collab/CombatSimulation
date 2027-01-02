@@ -29,14 +29,17 @@ new entries.
 
 Interactive HTML diagrams live in [`../diagrams/`](../diagrams/):
 
+- [`project-dependencies.html`](../diagrams/project-dependencies.html) —
+  interactive SVG project reference graph (frontend + one project
+  per backend module, with the `Battles.Grains.Abstractions` split)
+  (ADR-0004, ADR-0005, ADR-0008, ADR-0009, ADR-0014).
+- [`battle-data-flow.html`](../diagrams/battle-data-flow.html) —
+  interactive swimlane sequence diagram of a battle from setup
+  through round resolution, cross-silo relay and SQL hand-over
+  (ADR-0003, ADR-0005, ADR-0007, ADR-0014).
 - [`hot-cold-storage.html`](../diagrams/hot-cold-storage.html) —
   battle lifecycle across the hot (Orleans/Table Storage) and cold
   (EF Core/Azure SQL) paths (ADR-0003, ADR-0007, ADR-0014).
-- [`project-dependencies.html`](../diagrams/project-dependencies.html) —
-  project reference graph (frontend + one project per backend
-  module, with the `Battles.Grains.Abstractions` split), plus a
-  battle data-flow walkthrough (ADR-0004, ADR-0005, ADR-0008,
-  ADR-0009, ADR-0014).
 
 ## Conventions
 

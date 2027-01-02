@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Orleans Monster Arena — Project Dependencies &amp; Data Flow</title>
+<title>Orleans Monster Arena — Project Dependencies</title>
 <style>
   :root {
     --frontend:  #0d9488;
@@ -277,50 +277,18 @@
   .note b { color: #36215e; }
   .note code { font-size: .78rem; background: rgba(255,255,255,.65); padding: 1px 5px; border-radius: 5px; }
 
-  /* ---------- data flow ---------- */
-  .flow { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-  .flowstep {
-    display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start;
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 10px; padding: 12px 14px;
-    transition: box-shadow .2s, transform .15s, opacity .2s, border-color .2s;
-  }
-  .flow.playing .flowstep { opacity: .35; }
-  .flowstep.active {
-    opacity: 1 !important; transform: translateX(4px);
-    border-color: var(--battles);
-    box-shadow: 0 8px 26px rgba(255,107,53,.3);
-  }
-  .num {
-    width: 34px; height: 34px; border-radius: 50%; background: var(--bg);
-    border: 1px solid var(--border); display: flex; align-items: center;
-    justify-content: center; font-weight: 700; font-size: .9rem; color: var(--muted);
-  }
-  .flowstep.active .num { background: var(--battles); color: #fff; border-color: var(--battles); }
-  .flowstep h3 { margin: 0 0 3px; font-size: .9rem; }
-  .flowstep .where {
-    font-size: .68rem; font-weight: 700; text-transform: uppercase;
-    letter-spacing: .03em; color: var(--muted);
-  }
-  .flowstep p { margin: 4px 0 0; font-size: .82rem; color: var(--muted); }
-  .flowstep code { font-size: .78rem; background: #f0f2f6; padding: 1px 5px; border-radius: 5px; color: var(--ink); }
-
-  footer { margin-top: 30px; font-size: .75rem; color: var(--muted); text-align: center; }
+  footer { margin-top: 28px; font-size: .76rem; color: var(--muted); text-align: center; }
+  footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Project Dependencies &amp; Data Flow</h1>
+  <h1>Project Dependencies</h1>
   <p class="sub">
     Modular monolith with three vertical module columns (<code>Catalog</code>, <code>Battles</code>, <code>Players</code>),
     Orleans grain &amp; observer contracts isolated in <b>Battles.Grains.Abstractions</b>, and a separate SvelteKit frontend.
-    Every arrow points from a project to what it depends on.
-  </p>
-
-  <!-- ============ DIAGRAM 1: DEPENDENCY GRAPH ============ -->
-  <h2 class="section">1 · How the projects depend on each other</h2>
-  <p class="section-sub">
-    Click any project to trace its exact incoming and outgoing references, or switch the lens below.
+    Every arrow points top-to-bottom from a project to what it depends on. Click any project to trace its references.
   </p>
 
   <div class="controls" id="modeControls">
@@ -474,78 +442,13 @@
     <code>Battles</code> and <code>AppHost</code>. The frontend, <code>Catalog</code> and <code>Players</code> never see an Orleans type.
   </div>
 
-  <!-- ============ DIAGRAM 2: DATA FLOW ============ -->
-  <h2 class="section">2 · How data flows through one battle</h2>
-  <p class="section-sub">From battle setup and a client action to a durable record — and which project owns each hop.</p>
-
-  <div class="controls">
-    <button class="primary" id="play">▶ Play battle flow</button>
-    <button id="prev" disabled>‹ Prev</button>
-    <button id="next">Next ›</button>
-    <button id="reset">↺ Reset</button>
-    <span class="step-label" id="flowLabel">Idle — press Next or Play. (Use ← / → keys too.)</span>
-  </div>
-
-  <div class="flow" id="flow">
-    <div class="flowstep" data-i="0">
-      <div class="num">1</div>
-      <div>
-        <div class="where" style="color:var(--catalog)">Catalog (via Catalog.Contracts)</div>
-        <h3>Start / join: reads monster stats</h3>
-        <p>When a battle starts or a player joins, <code>StartBattleService</code> and <code>LiveBattleGrain</code> call <code>ICatalogQueryService</code> through DI for the arena, species stats and abilities. A plain interface — no Orleans type crosses into Catalog.</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="1">
-      <div class="num">2</div>
-      <div>
-        <div class="where" style="color:var(--battles)">Battles · Features/ endpoint</div>
-        <h3>Client submits an action</h3>
-        <p>The SvelteKit frontend calls <code>POST /battles/{id}/actions</code> (mapped by the host). <code>SubmitActionService</code> resolves <code>ILiveBattleGrain</code> via <code>IGrainFactory</code> — Orleans routes the call to whichever silo hosts the grain.</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="2">
-      <div class="num">3</div>
-      <div>
-        <div class="where" style="color:var(--battles)">Battles · Grains/ folder</div>
-        <h3>Grain processes the turn (in RAM)</h3>
-        <p>Single-threaded, FIFO — one action = one message. If another human must still act, the pending move is persisted; once every standing human has moved, bot actions are added inline.</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="3">
-      <div class="num">4</div>
-      <div>
-        <div class="where" style="color:var(--battles)">Battles · Domain/ folder</div>
-        <h3>Resolves the round &amp; saves state</h3>
-        <p>Pure domain rules (<code>RoundResolver</code>) apply turn order, elements, abilities, cooldowns and status effects, returning a <code>RoundResult</code>. The grain updates <code>MonsterInstanceGrain</code>s and writes state (Azure Table Storage when configured, in-memory otherwise) before notifying watchers.</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="4">
-      <div class="num">5</div>
-      <div>
-        <div class="where" style="color:var(--orleans)">Battles · Features/WatchBattle/ → SignalR (ADR-0014)</div>
-        <h3>Relays the delta across silos</h3>
-        <p>The grain notifies subscribed <code>IBattleObserver</code>s with a one-way <code>BattleRoundDelta</code>. Each silo's <code>BattleRelay</code> maps it to a <code>BattleEventDto</code> and pushes it to its local SignalR <code>BattleHub</code> group — renewing subscriptions every 10 s to catch up after a silo crash (or reading SQL if the battle already ended). Meanwhile the grain waits for the next move, guarded by a Reminder (or a Timer for bot-only rounds).</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="5">
-      <div class="num">6</div>
-      <div>
-        <div class="where" style="color:var(--battles)">Battles · Infrastructure/ folder</div>
-        <h3>On completion: writes the snapshot</h3>
-        <p><code>BattleSnapshotWriteRepository</code> (intra-Battles) persists the final result to Azure SQL via EF Core.</p>
-      </div>
-    </div>
-    <div class="flowstep" data-i="6">
-      <div class="num">7</div>
-      <div>
-        <div class="where" style="color:var(--players)">Players (via Players.Contracts)</div>
-        <h3>Updates W/L, clears, deactivates</h3>
-        <p>Grain calls <code>IPlayerStatsService</code> — again a plain interface, no Orleans leak — for human sides, clears its hot state and monster grains, and deactivates.</p>
-      </div>
-    </div>
-  </div>
-
-  <footer>Orleans Monster Arena · architecture reference · see <code>docs/adr/</code></footer>
+  <footer>
+    Orleans Monster Arena ·
+    <b>Project Dependencies</b> ·
+    <a href="battle-data-flow.html">Battle Data Flow</a> ·
+    <a href="hot-cold-storage.html">Hot &amp; Cold Storage</a> ·
+    see <code>docs/adr/</code>
+  </footer>
 </div>
 
 <script>
@@ -1119,91 +1022,10 @@
   const ro = new ResizeObserver(() => renderGraph());
   ro.observe(canvas);
   window.addEventListener("resize", renderGraph);
-  renderGraph();
-
-  /* ==============================================================
-     Diagram 2: Data flow player
-     ============================================================== */
-  const flow = document.getElementById("flow");
-  const steps = Array.from(flow.querySelectorAll(".flowstep"));
-  const flowLabel = document.getElementById("flowLabel");
-  const playBtn = document.getElementById("play");
-  const prevBtn = document.getElementById("prev");
-  const nextBtn = document.getElementById("next");
-  const STEP_MS = 2800;
-  let timer = null, current = -1;
-
-  const clearActive = () => steps.forEach(s => s.classList.remove("active"));
-
-  function syncNav() {
-    prevBtn.disabled = current <= 0;
-    nextBtn.disabled = current >= steps.length - 1;
-  }
-
-  function renderStep(idx) {
-    clearActive();
-    steps[idx].classList.add("active");
-    flowLabel.innerHTML = "<span style='opacity:.5'>Step " + (idx + 1) + " / " + steps.length + "</span>";
-  }
-
-  function goTo(idx) {
-    stop();
-    current = Math.max(0, Math.min(steps.length - 1, idx));
-    flow.classList.add("playing");
-    renderStep(current);
-    syncNav();
-  }
-
-  function next() { goTo(current + 1); }
-  function prev() { goTo(current - 1); }
-
-  function play() {
-    stop();
-    current = -1;
-    flow.classList.add("playing");
-    playBtn.textContent = "⏸ Playing…";
-    const tick = () => {
-      current++;
-      if (current >= steps.length) {
-        stop();
-        clearActive();
-        current = steps.length - 1;
-        flowLabel.innerHTML = "<b>Done.</b> Battle archived in Azure SQL. Reset, Prev, or play again.";
-        syncNav();
-        return;
-      }
-      renderStep(current);
-      syncNav();
-      timer = setTimeout(tick, STEP_MS);
-    };
-    tick();
-  }
-  function stop() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    flow.classList.remove("playing");
-    playBtn.textContent = "▶ Play battle flow";
-  }
-  function reset() {
-    stop();
-    clearActive();
-    current = -1;
-    flowLabel.textContent = "Idle — press Next or Play. (Use ← / → keys too.)";
-    syncNav();
-  }
-
-  playBtn.addEventListener("click", () => { timer ? stop() : play(); });
-  nextBtn.addEventListener("click", next);
-  prevBtn.addEventListener("click", prev);
-  document.getElementById("reset").addEventListener("click", reset);
-
   document.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { e.preventDefault(); next(); }
-    else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
-    else if (e.key === "Escape" && selectedId) { selectedId = null; renderGraph(); }
+    if (e.key === "Escape" && selectedId) { selectedId = null; renderGraph(); }
   });
-
-  syncNav();
+  renderGraph();
 </script>
 </body>
 </html>

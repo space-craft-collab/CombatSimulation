@@ -177,7 +177,9 @@
     background: #fff8e6; border: 1px solid #f5d98a; font-size: .82rem; color: #6b5510;
   }
   .note b { color: #4a3b08; }
-  footer { margin-top: 28px; font-size: .75rem; color: var(--muted); text-align: center; }
+  footer { margin-top: 28px; font-size: .76rem; color: var(--muted); text-align: center; }
+  footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -282,7 +284,13 @@
     (at-most-once). Acceptable for a showcase — and documented so reviewers see it was deliberate.
   </div>
 
-  <footer>Orleans Monster Arena · architecture reference · see <code>docs/adr/</code></footer>
+  <footer>
+    Orleans Monster Arena ·
+    <a href="project-dependencies.html">Project Dependencies</a> ·
+    <a href="battle-data-flow.html">Battle Data Flow</a> ·
+    <b>Hot &amp; Cold Storage</b> ·
+    see <code>docs/adr/</code>
+  </footer>
 </div>
 
 <script>

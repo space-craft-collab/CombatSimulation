@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Orleans Monster Arena — Battle Data Flow</title>
+<style>
+  :root {
+    --browser:   #0d9488;
+    --api:       #ff6b35;
+    --grain:     #8b5cf6;
+    --hot:       #d97706;
+    --cold:      #2f80ed;
+    --players:   #27ae60;
+    --ink:       #1c2433;
+    --muted:     #64748b;
+    --bg:        #f7f8fa;
+    --card:      #ffffff;
+    --border:    #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.5;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: .95rem; }
+  .sub code { font-size: .84rem; background: #e8edf4; padding: 1px 5px; border-radius: 5px; color: var(--ink); }
+
+  /* ---- controls ---- */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
+  }
+  button {
+    font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card);
+    color: var(--ink); padding: 7px 14px; border-radius: 8px;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover:not(:disabled) { background: #f1f5f9; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.primary:hover { background: #2c3850; }
+  .step-counter { font-size: .86rem; color: var(--muted); margin-left: 4px; }
+  .step-counter b { color: var(--ink); }
+
+  /* ---- detail inspector (fixed min-height so clicks never jump) ---- */
+  .inspector {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid var(--ink);
+    border-radius: 10px; padding: 13px 16px; margin-bottom: 14px;
+    min-height: 104px;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    transition: border-left-color .2s;
+  }
+  .inspector-head {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .step-badge {
+    font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+    padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--ink);
+  }
+  .inspector-title { font-weight: 700; font-size: .95rem; }
+  .inspector-where { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  .inspector-body { font-size: .85rem; color: var(--muted); }
+  .inspector-body code {
+    font-size: .79rem; background: #f1f5f9; padding: 1px 5px; border-radius: 5px; color: var(--ink);
+  }
+
+  /* ---- sequence diagram ---- */
+  .seq-frame {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 16px 20px;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  .mobile-hint {
+    display: none; font-size: .75rem; color: var(--muted); margin: 0 0 10px;
+  }
+  @media (max-width: 780px) {
+    .mobile-hint { display: block; }
+  }
+
+  .seq-canvas {
+    position: relative;
+    min-width: 760px;
+  }
+
+  /* 5 lane headers */
+  .lanes-head {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    position: relative; z-index: 3;
+    margin-bottom: 12px;
+  }
+  .lane-card {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-top-width: 4px;
+    border-radius: 10px;
+    padding: 9px 10px;
+    text-align: center;
+    transition: box-shadow .2s, border-color .2s, opacity .2s, background .2s;
+  }
+  .lane-card h3 { margin: 0; font-size: .82rem; line-height: 1.25; }
+  .lane-card .lane-sub { font-size: .7rem; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+  .lane-card.l-browser { border-top-color: var(--browser); }
+  .lane-card.l-api     { border-top-color: var(--api); }
+  .lane-card.l-grain   { border-top-color: var(--grain); }
+  .lane-card.l-hot     { border-top-color: var(--hot); }
+  .lane-card.l-cold    { border-top-color: var(--cold); }
+
+  .seq-canvas.has-focus .lane-card { opacity: .42; }
+  .seq-canvas.has-focus .lane-card.lit {
+    opacity: 1; background: var(--card);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .10);
+  }
+
+  /* vertical lifelines behind step rows */
+  .lifelines {
+    position: absolute;
+    left: 0; right: 0; top: 68px; bottom: 6px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+    pointer-events: none; z-index: 1;
+  }
+  .lifeline { position: relative; }
+  .lifeline::before {
+    content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
+    border-left: 2px dashed #e2e8f0;
+    transform: translateX(-50%);
+    transition: border-color .2s;
+  }
+  .lifeline.lit::before { border-left-color: #94a3b8; }
+
+  /* phase dividers */
+  .phase-bar {
+    position: relative; z-index: 2;
+    display: flex; align-items: center; gap: 10px;
+    margin: 12px 4px 6px;
+  }
+  .phase-bar:first-of-type { margin-top: 4px; }
+  .phase-pill {
+    font-size: .68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--muted);
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .phase-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* interactive step rows */
+  .step-row {
+    position: relative; z-index: 2;
+    height: 64px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: background .16s, border-color .16s, opacity .2s, box-shadow .16s;
+  }
+  .step-row.two-hop { height: 78px; }
+  .step-row:hover { background: rgba(241, 245, 249, .75); }
+  .seq-canvas.has-focus .step-row { opacity: .34; }
+  .seq-canvas.has-focus .step-row:hover { opacity: .72; }
+  .seq-canvas.has-focus .step-row.active {
+    opacity: 1 !important;
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .07);
+  }
+  .step-num {
+    position: absolute; left: 6px; top: 50%; transform: translateY(-50%);
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--card); border: 1.5px solid var(--border);
+    font-size: .72rem; font-weight: 700; color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 3; transition: background .16s, color .16s, border-color .16s;
+  }
+  .step-row.active .step-num {
+    background: var(--ink); color: #fff; border-color: var(--ink);
+  }
+  .step-svg {
+    display: block; width: 100%; height: 100%;
+    overflow: visible;
+  }
+
+  /* ---- callout note & legend ---- */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px;
+    font-size: .79rem; color: var(--muted); align-items: center;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .line-swatch { width: 22px; height: 0; display: inline-block; border-top: 2.5px solid; }
+  .line-swatch.dashed { border-top-style: dashed; }
+
+  .note {
+    margin-top: 16px; padding: 12px 14px; border-radius: 10px;
+    background: #f3effe; border: 1px solid #d6c9f7; font-size: .82rem; color: #4b357e;
+  }
+  .note b { color: #36215e; }
+  .note code { font-size: .78rem; background: rgba(255,255,255,.65); padding: 1px 5px; border-radius: 5px; }
+
+  footer { margin-top: 28px; font-size: .76rem; color: var(--muted); text-align: center; }
+  footer a { color: var(--ink); text-decoration: none; font-weight: 600; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Battle Data Flow</h1>
+  <p class="sub">
+    How a battle travels across the SvelteKit frontend, Minimal API, Orleans grains, the cross-silo
+    <code>BattleRelay</code> (ADR-0014), Table Storage and Azure SQL (ADR-0003). Click any step or press <b>Play</b>.
+  </p>
+
+  <div class="controls">
+    <button class="primary" id="play">▶ Play battle flow</button>
+    <button id="prev" disabled>‹ Prev</button>
+    <button id="next">Next ›</button>
+    <button id="reset">↺ Reset</button>
+    <span class="step-counter" id="stepCounter">8 steps · click a row or use ← / → keys</span>
+  </div>
+
+  <div class="inspector" id="inspector">
+    <div class="inspector-head">
+      <span class="step-badge" id="insBadge">Overview</span>
+      <span class="inspector-title" id="insTitle">From battle start to cold-store archive</span>
+      <span class="inspector-where" id="insWhere"></span>
+    </div>
+    <div class="inspector-body" id="insBody">
+      Three phases: <b>Setup</b> loads species from <code>Catalog</code> and subscribes the live viewer;
+      <b>One Round</b> resolves in RAM, persists hot state <i>before</i> notifying watchers across silos;
+      <b>Completion</b> hands the final snapshot and W/L stats to Azure SQL, then clears hot state.
+    </div>
+  </div>
+
+  <div class="seq-frame">
+    <div class="mobile-hint">Swipe sideways to see all 5 lanes · Tap any step row to inspect.</div>
+    <div class="seq-canvas" id="seqCanvas">
+      <!-- 5 vertical lanes -->
+      <div class="lanes-head" id="lanesHead">
+        <div class="lane-card l-browser" data-lane="0">
+          <h3>Browser</h3>
+          <div class="lane-sub">frontend · SvelteKit<br />Kiota + SignalR</div>
+        </div>
+        <div class="lane-card l-api" data-lane="1">
+          <h3>Battles API &amp; Relay</h3>
+          <div class="lane-sub">Features/ · any silo<br />Minimal API, BattleHub, BattleRelay</div>
+        </div>
+        <div class="lane-card l-grain" data-lane="2">
+          <h3>Battle Grain &amp; Rules</h3>
+          <div class="lane-sub">Grains/ + Domain/<br />LiveBattleGrain, RoundResolver</div>
+        </div>
+        <div class="lane-card l-hot" data-lane="3">
+          <h3>Hot Store</h3>
+          <div class="lane-sub">Azure Table Storage<br />State, cluster &amp; reminders</div>
+        </div>
+        <div class="lane-card l-cold" data-lane="4">
+          <h3>Cold Store &amp; Modules</h3>
+          <div class="lane-sub">Azure SQL (EF Core)<br />Catalog, Snapshots, Players</div>
+        </div>
+      </div>
+
+      <div class="lifelines" id="lifelines" aria-hidden="true">
+        <div class="lifeline" data-lane="0"></div>
+        <div class="lifeline" data-lane="1"></div>
+        <div class="lifeline" data-lane="2"></div>
+        <div class="lifeline" data-lane="3"></div>
+        <div class="lifeline" data-lane="4"></div>
+      </div>
+
+      <div id="stepsContainer"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><span class="line-swatch dashed" style="border-color:var(--browser)"></span> HTTP / SignalR (browser ↔ silo)</span>
+    <span><span class="line-swatch" style="border-color:var(--grain)"></span> Orleans grain / observer RPC</span>
+    <span><span class="line-swatch" style="border-color:var(--hot)"></span> Hot persistence (Table Storage)</span>
+    <span><span class="line-swatch" style="border-color:var(--cold)"></span> Cold store &amp; cross-module contracts (SQL)</span>
+  </div>
+
+  <div class="note">
+    <b>Two guarantees in this flow:</b>
+    (1) <b>Save before notify (ADR-0014):</b> step 5 always persists the resolved round before step 6 pushes
+    <code>BattleRoundDelta</code> — a crash never leaves watchers ahead of stored state, and the relay's 10 s renewal
+    catches up any missed round (or reads SQL if the grain already cleared).
+    (2) <b>No Orleans leak (ADR-0005):</b> steps 1 and 7 cross into <code>Catalog</code> and <code>Players</code> via plain
+    interfaces (<code>ICatalogQueryService</code>, <code>IPlayerStatsService</code>).
+  </div>
+
+  <footer>
+    Orleans Monster Arena ·
+    <a href="project-dependencies.html">Project Dependencies</a> ·
+    <b>Battle Data Flow</b> ·
+    <a href="hot-cold-storage.html">Hot &amp; Cold Storage</a> ·
+    see <code>docs/adr/</code>
+  </footer>
+</div>
+
+<script>
+  const PHASES = [
+    { id: "setup", label: "Phase 1 · Setup (start / join & watch)" },
+    { id: "round", label: "Phase 2 · One round (repeats until a side falls)" },
+    { id: "done",  label: "Phase 3 · Completion & hand-over (ADR-0003)" }
+  ];
+
+  // Lanes: 0 = Browser, 1 = Battles API & Relay, 2 = Battle Grain & Rules, 3 = Hot Store, 4 = Cold Store & Modules
+  const STEPS = [
+    {
+      phase: "setup",
+      badge: "Step 1 · Setup",
+      color: "#2f80ed",
+      title: "Start or join battle — read arena & species from Catalog",
+      where: "Battles/Features/StartBattle → Catalog.Contracts",
+      body: "The browser calls <code>POST /arenas/{id}/battles</code>. <code>StartBattleService</code> validates the arena and <code>LiveBattleGrain</code> loads species base stats and abilities through <code>ICatalogQueryService</code> — a plain interface, so no Orleans type crosses into <code>Catalog</code>.",
+      lanes: [0, 1, 2, 4],
+      arrows: [
+        { from: 0, to: 1, label: "POST /arenas/{id}/battles", color: "#0d9488", dash: true },
+        { from: 1, to: 4, label: "ICatalogQueryService", color: "#2f80ed", dash: false }
+      ]
+    },
+    {
+      phase: "setup",
+      badge: "Step 2 · Setup",
+      color: "#8b5cf6",
+      title: "Watch live — relay subscribes as a grain observer",
+      where: "BattleHub (/hubs/battles) → BattleRelay → ILiveBattleGrain",
+      body: "The live battle page opens SignalR and invokes <code>Watch(battleId)</code>. That silo's <code>BattleRelay</code> subscribes to <code>LiveBattleGrain</code> as an in-memory <code>IBattleObserver</code> (renewed every 10 s, expired after 45 s). Watcher and battle grain do not need to live on the same silo.",
+      lanes: [0, 1, 2],
+      arrows: [
+        { from: 0, to: 1, label: "SignalR Watch(id)", color: "#0d9488", dash: true },
+        { from: 1, to: 2, label: "SubscribeAsync(IBattleObserver)", color: "#8b5cf6", dash: false }
+      ]
+    },
+    {
+      phase: "round",
+      badge: "Step 3 · Round",
+      color: "#ff6b35",
+      title: "Submit action — Orleans routes to the battle's silo",
+      where: "SubmitActionEndpoint → IGrainFactory → ILiveBattleGrain",
+      body: "The player picks a monster, target and ability via <code>POST /battles/{id}/actions</code>. <code>SubmitActionService</code> resolves <code>ILiveBattleGrain</code> through <code>IGrainFactory</code>; Orleans routes the call across the cluster to the grain's single-threaded FIFO inbox.",
+      lanes: [0, 1, 2],
+      arrows: [
+        { from: 0, to: 1, label: "POST /battles/{id}/actions", color: "#0d9488", dash: true },
+        { from: 1, to: 2, label: "SubmitActionAsync()", color: "#8b5cf6", dash: false }
+      ]
+    },
+    {
+      phase: "round",
+      badge: "Step 4 · Round",
+      color: "#8b5cf6",
+      title: "Resolve the round in RAM (pure domain rules)",
+      where: "Battles/Domain/RoundResolver + MonsterInstanceGrain",
+      body: "Once every standing human side has acted, bot moves are chosen inline. Pure <code>RoundResolver</code> rules apply turn order, elements, abilities, cooldowns and status effects, returning a <code>RoundResult</code>. Updated hit points are written to each <code>MonsterInstanceGrain</code>.",
+      lanes: [2],
+      arrows: [
+        { self: 2, label: "RoundResolver.Resolve() (in RAM)", color: "#8b5cf6" }
+      ]
+    },
+    {
+      phase: "round",
+      badge: "Step 5 · Round",
+      color: "#d97706",
+      title: "Persist state & arm reminder before notifying anyone",
+      where: "LiveBattleGrain → Azure Table Storage",
+      body: "<b>Save before notify:</b> the grain writes its new state to Azure Table Storage (or in-memory when no connection string is set) and updates its durable Reminder (60 s human turn deadline, or 1-min crash safety net for bot-only battles).",
+      lanes: [2, 3],
+      arrows: [
+        { from: 2, to: 3, label: "WriteStateAsync() + Reminder", color: "#d97706", dash: false }
+      ]
+    },
+    {
+      phase: "round",
+      badge: "Step 6 · Round",
+      color: "#0d9488",
+      title: "Relay round delta across silos to SignalR watchers",
+      where: "IBattleObserver (one-way) → BattleRelay → BattleHub → Browser",
+      body: "Only after saving, the grain pushes a one-way <code>BattleRoundDelta</code> to every subscribed <code>IBattleObserver</code>. Each silo's <code>BattleRelay</code> maps it to a <code>BattleEventDto</code> and sends <code>RoundResolved</code> to its local SignalR group. After a silo crash, the 10 s renewal closes any missed-round gap.",
+      lanes: [2, 1, 0],
+      arrows: [
+        { from: 2, to: 1, label: "[OneWay] BattleRoundDelta", color: "#8b5cf6", dash: false },
+        { from: 1, to: 0, label: "SignalR RoundResolved", color: "#0d9488", dash: true }
+      ]
+    },
+    {
+      phase: "done",
+      badge: "Step 7 · Completion",
+      color: "#27ae60",
+      title: "Write final snapshot & count human W/L in Azure SQL",
+      where: "BattleSnapshotWriteRepository + IPlayerStatsService",
+      body: "When a battle ends, <code>HandOverAsync</code> stores the final snapshot in SQL via EF Core (<code>BattleSnapshotWriteRepository</code>), then reports decided human results to <code>Players</code> via <code>IPlayerStatsService</code> (plain <code>Players.Contracts</code>, no Orleans). No outbox (ADR-0003).",
+      lanes: [2, 4],
+      arrows: [
+        { from: 2, to: 4, label: "Snapshot (EF Core) + IPlayerStatsService", color: "#27ae60", dash: false }
+      ]
+    },
+    {
+      phase: "done",
+      badge: "Step 8 · Completion",
+      color: "#d97706",
+      title: "Clear hot rows & deactivate grain",
+      where: "LiveBattleGrain + MonsterInstanceGrain → Table Storage",
+      body: "On cold-store success, the grain clears its own Table Storage row and all <code>MonsterInstanceGrain</code> rows (<code>DeleteStateOnClear = true</code>, since Table Storage has no TTL), unregisters its reminder and calls <code>DeactivateOnIdle()</code>. Late <code>GET /battles/{id}</code> and <code>BattleRelay</code> calls read the finished battle from SQL.",
+      lanes: [2, 3],
+      arrows: [
+        { from: 2, to: 3, label: "ClearStateAsync() + Deactivate", color: "#d97706", dash: false }
+      ]
+    }
+  ];
+
+  const seqCanvas = document.getElementById("seqCanvas");
+  const lanesHead = document.getElementById("lanesHead");
+  const lifelinesEl = document.getElementById("lifelines");
+  const stepsContainer = document.getElementById("stepsContainer");
+  const inspector = document.getElementById("inspector");
+  const insBadge = document.getElementById("insBadge");
+  const insTitle = document.getElementById("insTitle");
+  const insWhere = document.getElementById("insWhere");
+  const insBody = document.getElementById("insBody");
+  const stepCounter = document.getElementById("stepCounter");
+  const playBtn = document.getElementById("play");
+  const prevBtn = document.getElementById("prev");
+  const nextBtn = document.getElementById("next");
+  const resetBtn = document.getElementById("reset");
+
+  const laneCards = Array.from(lanesHead.querySelectorAll(".lane-card"));
+  const lifelineEls = Array.from(lifelinesEl.querySelectorAll(".lifeline"));
+  const NS = "http://www.w3.org/2000/svg";
+  const STEP_MS = 3200;
+
+  let current = -1;
+  let timer = null;
+  const rowEls = [];
+
+  // Build phase headers and step rows once.
+  function buildRows() {
+    stepsContainer.innerHTML = "";
+    rowEls.length = 0;
+
+    let lastPhase = null;
+    STEPS.forEach((step, idx) => {
+      if (step.phase !== lastPhase) {
+        lastPhase = step.phase;
+        const pMeta = PHASES.find(p => p.id === step.phase);
+        const bar = document.createElement("div");
+        bar.className = "phase-bar";
+        bar.innerHTML = `<span class="phase-pill">${pMeta.label}</span><span class="phase-line"></span>`;
+        stepsContainer.appendChild(bar);
+      }
+
+      const row = document.createElement("div");
+      row.className = step.arrows.length > 1 ? "step-row two-hop" : "step-row";
+      row.tabIndex = 0;
+      row.dataset.idx = idx;
+
+      const num = document.createElement("span");
+      num.className = "step-num";
+      num.textContent = idx + 1;
+      row.appendChild(num);
+
+      const svg = document.createElementNS(NS, "svg");
+      svg.setAttribute("class", "step-svg");
+      row.appendChild(svg);
+
+      row.addEventListener("click", () => {
+        if (current === idx && !timer) {
+          reset();
+        } else {
+          goTo(idx);
+        }
+      });
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          current === idx && !timer ? reset() : goTo(idx);
+        }
+      });
+
+      stepsContainer.appendChild(row);
+      rowEls.push(row);
+    });
+  }
+
+  function laneCenters() {
+    const cr = seqCanvas.getBoundingClientRect();
+    return laneCards.map(el => {
+      const r = el.getBoundingClientRect();
+      return r.left - cr.left + r.width / 2;
+    });
+  }
+
+  function drawArrows() {
+    const xs = laneCenters();
+    const width = seqCanvas.clientWidth;
+
+    STEPS.forEach((step, idx) => {
+      const twoHop = step.arrows.length > 1;
+      const height = twoHop ? 78 : 64;
+      const svg = rowEls[idx].querySelector("svg");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.innerHTML = "";
+
+      const defs = document.createElementNS(NS, "defs");
+      const usedColors = new Set(step.arrows.map(a => a.color));
+      for (const col of usedColors) {
+        const mid = `m-${idx}-${col.replace("#", "")}`;
+        const marker = document.createElementNS(NS, "marker");
+        marker.setAttribute("id", mid);
+        marker.setAttribute("viewBox", "0 0 10 10");
+        marker.setAttribute("refX", "9");
+        marker.setAttribute("refY", "5");
+        marker.setAttribute("markerUnits", "userSpaceOnUse");
+        marker.setAttribute("markerWidth", "10");
+        marker.setAttribute("markerHeight", "10");
+        marker.setAttribute("orient", "auto");
+        const tri = document.createElementNS(NS, "path");
+        tri.setAttribute("d", "M 0 1 L 9.5 5 L 0 9 z");
+        tri.setAttribute("fill", col);
+        marker.appendChild(tri);
+        defs.appendChild(marker);
+      }
+      svg.appendChild(defs);
+
+      step.arrows.forEach((arrow, aIdx) => {
+        const mid = `url(#m-${idx}-${arrow.color.replace("#", "")})`;
+
+        if (arrow.self !== undefined) {
+          const x = xs[arrow.self];
+          const yTop = 16;
+          const yBot = 48;
+          const loopW = 46;
+          const path = document.createElementNS(NS, "path");
+          path.setAttribute("d", `M ${x + 4} ${yTop} C ${x + loopW} ${yTop}, ${x + loopW} ${yBot}, ${x + 6} ${yBot}`);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", arrow.color);
+          path.setAttribute("stroke-width", "2.4");
+          path.setAttribute("marker-end", mid);
+          svg.appendChild(path);
+
+          drawLabel(svg, x + loopW + 10, (yTop + yBot) / 2, arrow.label, arrow.color, "start");
+          drawDot(svg, x, yTop, arrow.color);
+          return;
+        }
+
+        const x1 = xs[arrow.from];
+        const x2 = xs[arrow.to];
+        const dir = x2 > x1 ? 1 : -1;
+        // Stagger two-hop rows vertically so hop 1 clearly precedes hop 2 and labels never collide.
+        const y = twoHop ? (aIdx === 0 ? 29 : 61) : 42;
+        const startX = x1 + dir * 5;
+        const endX = x2 - dir * 7;
+
+        const line = document.createElementNS(NS, "line");
+        line.setAttribute("x1", startX);
+        line.setAttribute("y1", y);
+        line.setAttribute("x2", endX);
+        line.setAttribute("y2", y);
+        line.setAttribute("stroke", arrow.color);
+        line.setAttribute("stroke-width", "2.4");
+        if (arrow.dash) line.setAttribute("stroke-dasharray", "6 4");
+        line.setAttribute("marker-end", mid);
+        svg.appendChild(line);
+
+        drawDot(svg, x1, y, arrow.color);
+
+        const midX = (x1 + x2) / 2;
+        drawLabel(svg, midX, y - 14, arrow.label, arrow.color, "middle");
+      });
+    });
+  }
+
+  function drawDot(svg, x, y, color) {
+    const c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", x);
+    c.setAttribute("cy", y);
+    c.setAttribute("r", "4");
+    c.setAttribute("fill", color);
+    svg.appendChild(c);
+  }
+
+  function drawLabel(svg, x, y, text, color, anchor) {
+    const padX = 8;
+    const approxW = text.length * 6.3 + padX * 2;
+    const h = 19;
+    const rectX = anchor === "start" ? x : x - approxW / 2;
+
+    const bg = document.createElementNS(NS, "rect");
+    bg.setAttribute("x", rectX);
+    bg.setAttribute("y", y - h / 2);
+    bg.setAttribute("width", approxW);
+    bg.setAttribute("height", h);
+    bg.setAttribute("rx", "9.5");
+    bg.setAttribute("fill", "#ffffff");
+    bg.setAttribute("stroke", color);
+    bg.setAttribute("stroke-width", "1.1");
+    svg.appendChild(bg);
+
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", anchor === "start" ? rectX + padX : x);
+    t.setAttribute("y", y + 0.5);
+    t.setAttribute("text-anchor", anchor === "start" ? "start" : "middle");
+    t.setAttribute("dominant-baseline", "central");
+    t.setAttribute("font-size", "10.8");
+    t.setAttribute("font-weight", "700");
+    t.setAttribute("fill", color);
+    t.textContent = text;
+    svg.appendChild(t);
+  }
+
+  function syncUI() {
+    prevBtn.disabled = current <= 0;
+    nextBtn.disabled = current >= STEPS.length - 1;
+
+    const hasFocus = current >= 0;
+    seqCanvas.classList.toggle("has-focus", hasFocus);
+
+    rowEls.forEach((row, idx) => row.classList.toggle("active", idx === current));
+
+    const activeLanes = new Set(hasFocus ? STEPS[current].lanes : []);
+    laneCards.forEach((el, i) => el.classList.toggle("lit", activeLanes.has(i)));
+    lifelineEls.forEach((el, i) => el.classList.toggle("lit", activeLanes.has(i)));
+
+    if (!hasFocus) {
+      inspector.style.borderLeftColor = "var(--ink)";
+      insBadge.style.background = "var(--ink)";
+      insBadge.textContent = "Overview";
+      insTitle.textContent = "From battle start to cold-store archive";
+      insWhere.textContent = "";
+      insBody.innerHTML =
+        "Three phases: <b>Setup</b> loads species from <code>Catalog</code> and subscribes the live viewer; " +
+        "<b>One Round</b> resolves in RAM, persists hot state <i>before</i> notifying watchers across silos; " +
+        "<b>Completion</b> hands the final snapshot and W/L stats to Azure SQL, then clears hot state.";
+      stepCounter.textContent = "8 steps · click a row or use ← / → keys";
+      return;
+    }
+
+    const s = STEPS[current];
+    inspector.style.borderLeftColor = s.color;
+    insBadge.style.background = s.color;
+    insBadge.textContent = s.badge;
+    insTitle.textContent = s.title;
+    insWhere.textContent = s.where;
+    insBody.innerHTML = s.body;
+    stepCounter.innerHTML = `<b>Step ${current + 1}</b> / ${STEPS.length}`;
+  }
+
+  function goTo(idx) {
+    stop();
+    current = Math.max(0, Math.min(STEPS.length - 1, idx));
+    syncUI();
+  }
+
+  function next() { goTo(current + 1); }
+  function prev() { goTo(current - 1); }
+
+  function play() {
+    stop();
+    current = -1;
+    playBtn.textContent = "⏸ Playing…";
+    const tick = () => {
+      current++;
+      if (current >= STEPS.length) {
+        stop();
+        current = STEPS.length - 1;
+        syncUI();
+        stepCounter.innerHTML = "<b>Done.</b> Battle archived in Azure SQL. Reset or play again.";
+        return;
+      }
+      syncUI();
+      timer = setTimeout(tick, STEP_MS);
+    };
+    tick();
+  }
+
+  function stop() {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    playBtn.textContent = "▶ Play battle flow";
+  }
+
+  function reset() {
+    stop();
+    current = -1;
+    syncUI();
+  }
+
+  playBtn.addEventListener("click", () => { timer ? stop() : play(); });
+  nextBtn.addEventListener("click", next);
+  prevBtn.addEventListener("click", prev);
+  resetBtn.addEventListener("click", reset);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+    else if (e.key === "Escape" && current >= 0) { reset(); }
+  });
+
+  buildRows();
+  const ro = new ResizeObserver(() => drawArrows());
+  ro.observe(seqCanvas);
+  window.addEventListener("resize", drawArrows);
+  drawArrows();
+  syncUI();
+</script>
+</body>
+</html>
