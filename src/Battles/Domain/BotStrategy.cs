@@ -106,7 +106,8 @@ internal static class BotStrategy
     private static double RateHeal(Fighter actor, AbilitySpec ability)
     {
         var share = ((2 * actor.MaxHitPoints * ability.EffectValue) + 100) / 200;
-        var healing = Math.Min(share, actor.MaxHitPoints - actor.HitPoints);
+        var missing = Math.Max(0, actor.MaxHitPoints - actor.HitPoints);
+        var healing = Math.Clamp(share, 0, missing);
 
         return (double)healing / (actor.HitPoints + healing) * actor.Attack;
     }

@@ -117,4 +117,14 @@ public sealed class DamageRuleTests
         // Act + Assert
         Assert.Throws<ArgumentOutOfRangeException>(() => DamageRule.Calculate(-1, 5));
     }
+
+    [Fact]
+    public void Calculate_MaxDefense_DoesNotOverflowDenominator()
+    {
+        // Act: 1e9 * 10 / (10 + 2_147_483_647) = 4.6566..., rounds to 5.
+        var damage = DamageRule.Calculate(1_000_000_000, int.MaxValue);
+
+        // Assert
+        Assert.Equal(5, damage);
+    }
 }

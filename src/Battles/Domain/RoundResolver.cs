@@ -22,17 +22,25 @@ internal static class RoundResolver
     /// <param name="fighters">Every fighter of the battle, defeated ones included.</param>
     /// <param name="actions">The round's actions, at most one per side.</param>
     /// <returns>The events and the fighters after the round.</returns>
-    /// <exception cref="ArgumentException">An action is not a legal move (<see cref="MoveRule"/>).</exception>
+    /// <exception cref="ArgumentException">An action is not a legal move (<see cref="MoveRule"/>), or a side acts more than once.</exception>
     public static RoundResult Resolve(IReadOnlyCollection<Fighter> fighters, IReadOnlyCollection<RoundAction> actions)
     {
         ArgumentNullException.ThrowIfNull(fighters);
         ArgumentNullException.ThrowIfNull(actions);
 
+        var seenSides = new HashSet<string>(StringComparer.Ordinal);
         foreach (var action in actions)
         {
             if (MoveRule.Reject(fighters, action) is { } reason)
             {
                 throw new ArgumentException(reason, nameof(actions));
+            }
+
+            if (!seenSides.Add(action.ParticipantId))
+            {
+                throw new ArgumentException(
+                    $"Side '{action.ParticipantId}' may act at most once per round.",
+                    nameof(actions));
             }
         }
 
@@ -137,7 +145,8 @@ internal static class RoundResolver
     {
         // A share of full health, halves up, but never above it.
         var share = ((2 * actor.MaxHitPoints * ability.EffectValue) + 100) / 200;
-        var healing = Math.Clamp(share, 0, actor.MaxHitPoints - actor.HitPoints);
+        var missing = Math.Max(0, actor.MaxHitPoints - actor.HitPoints);
+        var healing = Math.Clamp(share, 0, missing);
         var healed = actor with { HitPoints = actor.HitPoints + healing };
 
         return (healed, new RoundEvent

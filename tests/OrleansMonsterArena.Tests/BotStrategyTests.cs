@@ -228,6 +228,35 @@ public sealed class BotStrategyTests
     }
 
     [Fact]
+    public void Decide_HealAboveMaxHitPoints_RatesZeroInsteadOfNegative()
+    {
+        // Arrange: only Mend and an already-active Guard (rating 0), so
+        // a clamped 0-rating Heal ties and wins by ability order.
+        Fighter[] fighters =
+        [
+            Monsters.Create(0, "player-1"),
+            new Fighter
+            {
+                Slot = 1,
+                ParticipantId = "bot-1",
+                Attack = 10,
+                Defense = 0,
+                Speed = 10,
+                MaxHitPoints = 40,
+                HitPoints = 50,
+                Abilities = [new FighterAbility(Mend), new FighterAbility(Shield)],
+                Effects = [new ActiveEffect(AbilityEffect.Guard, 50, 2)],
+            },
+        ];
+
+        // Act
+        var move = BotStrategy.Decide("bot-1", fighters);
+
+        // Assert
+        Assert.Equal(new BotMove(1, 1, "mend"), move);
+    }
+
+    [Fact]
     public void Decide_LowButCanFellTheLastOpponent_AttacksInsteadOfHealing()
     {
         // Arrange

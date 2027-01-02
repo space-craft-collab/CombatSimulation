@@ -52,7 +52,7 @@ internal static class DamageRule
         ArgumentOutOfRangeException.ThrowIfGreaterThan(guard, 100);
 
         var numerator = (long)attack * power * Percent(effectiveness) * (100 - guard) * DefenseScale;
-        var denominator = 100L * 100 * 100 * (DefenseScale + defense);
+        var denominator = 100L * 100 * 100 * (DefenseScale + (long)defense);
 
         return (int)Math.Max(1, ((2 * numerator) + denominator) / (2 * denominator));
     }

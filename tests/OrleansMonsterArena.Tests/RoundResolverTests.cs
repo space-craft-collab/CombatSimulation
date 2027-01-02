@@ -148,6 +148,17 @@ public sealed class RoundResolverTests
     }
 
     [Fact]
+    public void Resolve_TwoActionsFromSameSide_ThrowsArgumentException()
+    {
+        // Arrange
+        Fighter[] fighters = [Monsters.Create(0, "a", abilities: Fireball), Monsters.Create(1, "b", hitPoints: 100)];
+        RoundAction[] actions = [new("a", 0, 1, "fireball"), new("a", 0, 1, "fireball")];
+
+        // Act + Assert
+        Assert.Throws<ArgumentException>(() => RoundResolver.Resolve(fighters, actions));
+    }
+
+    [Fact]
     public void Resolve_AbilityWithPower_DealsThatShareOfTheAttack()
     {
         // Arrange
@@ -534,6 +545,24 @@ public sealed class RoundResolverTests
         // Assert
         Assert.Equal(5, Assert.Single(result.Events).Healing);
         Assert.Equal(80, result.Fighters[0].HitPoints);
+    }
+
+    [Fact]
+    public void Resolve_HealAboveMaxHitPoints_HealsZeroWithoutThrowing()
+    {
+        // Arrange
+        Fighter[] fighters =
+        [
+            Monsters.Create(0, "a", hitPoints: 90, maxHitPoints: 80, abilities: Mend),
+            Monsters.Create(1, "b"),
+        ];
+
+        // Act
+        var result = RoundResolver.Resolve(fighters, [new RoundAction("a", 0, 0, "mend")]);
+
+        // Assert
+        Assert.Equal(0, Assert.Single(result.Events).Healing);
+        Assert.Equal(90, result.Fighters[0].HitPoints);
     }
 
     [Fact]

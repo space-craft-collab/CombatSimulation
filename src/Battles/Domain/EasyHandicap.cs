@@ -55,8 +55,8 @@ internal static class EasyHandicap
         ArgumentOutOfRangeException.ThrowIfNegative(value);
         ArgumentOutOfRangeException.ThrowIfNegative(percent);
 
-        var scaled = (value * percent + 50) / 100;
+        var scaled = (((long)value * percent) + 50) / 100;
 
-        return value == 0 ? 0 : Math.Max(1, scaled);
+        return value == 0 ? 0 : checked((int)Math.Max(1L, scaled));
     }
 }

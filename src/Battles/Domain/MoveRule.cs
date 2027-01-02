@@ -37,9 +37,14 @@ internal static class MoveRule
 
         if (ability.Spec.TargetsSelf)
         {
-            return action.TargetSlot == action.ActorSlot
+            if (action.TargetSlot != action.ActorSlot)
+            {
+                return $"'{action.AbilityId}' is used by a monster on itself; the target must be slot {action.ActorSlot}.";
+            }
+
+            return fighters.Any(fighter => !fighter.IsDefeated && fighter.ParticipantId != action.ParticipantId)
                 ? null
-                : $"'{action.AbilityId}' is used by a monster on itself; the target must be slot {action.ActorSlot}.";
+                : "There is no standing opponent left.";
         }
 
         var target = FindStanding(fighters, action.TargetSlot);

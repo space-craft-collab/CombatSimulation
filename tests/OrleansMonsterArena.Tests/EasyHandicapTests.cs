@@ -39,6 +39,16 @@ public sealed class EasyHandicapTests
     }
 
     [Fact]
+    public void Scale_LargeValue_DoesNotOverflowInt()
+    {
+        // Act
+        var scaled = EasyHandicap.Scale(100_000_000, 75);
+
+        // Assert
+        Assert.Equal(75_000_000, scaled);
+    }
+
+    [Fact]
     public void Weaken_FreshFighter_ScalesFullHealthAndAttackAndEntersAtFullHealth()
     {
         // Arrange

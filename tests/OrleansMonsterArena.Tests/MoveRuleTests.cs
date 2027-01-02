@@ -135,6 +135,19 @@ public sealed class MoveRuleTests
     }
 
     [Fact]
+    public void Reject_SelfAbilityWithNoStandingOpponent_ReturnsReason()
+    {
+        // Arrange
+        Fighter[] fighters = [Monsters.Create(0, "a", abilities: Shield), Monsters.Create(1, "b", hitPoints: 0)];
+
+        // Act
+        var reason = MoveRule.Reject(fighters, new RoundAction("a", 0, 0, "shield"));
+
+        // Assert
+        Assert.NotNull(reason);
+    }
+
+    [Fact]
     public void LegalMoves_SideWithTwoMonsters_ListsEveryReadyAbilityAndTarget()
     {
         // Arrange: the fireball is on cooldown.
